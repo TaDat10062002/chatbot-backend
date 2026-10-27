@@ -16,7 +16,7 @@ Yêu cầu bổ sung tiếp theo: thêm Swagger, chỉ mount và truy cập ở 
 
 Theo yêu cầu đơn giản hóa hiện tại, `src/app.ts` là entry point duy nhất và chỉ giữ khởi động cơ bản. Đã bỏ phần quản lý lifecycle: graceful shutdown, signal/fatal-error handlers và timeout chờ request. Quyết định này thay thế yêu cầu lifecycle và tách app/server ở plan gốc; chưa tự thêm lại khi không có yêu cầu mới.
 
-Theo yêu cầu mới nhất, toàn bộ implementation logger và custom error middleware/404 middleware đã được gỡ để chủ dự án tự viết lại. Dependency `winston` và `winston-daily-rotate-file` vẫn được giữ nguyên trong package; hiện không có code sử dụng chúng.
+Theo yêu cầu mới nhất, logger đã được triển khai bằng Winston và nối vào error pipeline. Pipeline chuẩn hóa JSON error response, phân loại lỗi client/Zod/AppError/PostgREST/system và trả JSON 404; chỉ lỗi 5xx được ghi error. PostgREST log giữ `dbCode` và `dbMessage` đã giới hạn/redact để điều tra nhưng không ghi `details`, `hint`, request body hoặc secret.
 
 Theo yêu cầu mới nhất, truy cập dữ liệu đã chuyển từ `pg` sang `@supabase/supabase-js` dùng `secret` key. Đã bỏ PostgreSQL pool, `connectDatabase()`, `DATABASE_URL`, `pg` và `@types/pg`. Các nội dung direct SQL/pg trong plan gốc là lịch sử; implementation hiện tại dùng Supabase Data API qua SDK.
 
@@ -26,8 +26,10 @@ Phạm vi đã triển khai:
 - Một Supabase SDK client dùng chung, xác thực bằng `secret` key ở backend.
 - Zod validate env và input `body/params/query`.
 - Request ID và các kiểu `AppError`/error code dùng cho nghiệp vụ.
+- Error middleware dùng chung, JSON 404 và response contract không lộ chi tiết nội bộ.
+- Logger theo môi trường, request ID trong log 5xx và daily rotation cho local development.
 - Security middleware Helmet, CORS, JSON limit.
-- Khởi động cơ bản: validate env → khởi tạo Supabase client → tạo Express → listen.
+- Khởi động cơ bản: validate env → cấu hình logger → khởi tạo Supabase client → tạo Express → listen.
 - Endpoint duy nhất được định nghĩa cho production: `GET /api/v1/health`.
 - Tests hạ tầng và tài liệu vận hành.
 - Thư mục `src/services/` dành cho tích hợp bên thứ ba theo yêu cầu bổ sung.
@@ -78,14 +80,19 @@ backend/
 │   ├── infrastructure/
 │   │   ├── database/
 │   │   │   └── supabase.ts
+│   │   ├── logger/
+│   │   │   └── logger.ts
 │   │   └── swagger/
 │   │       ├── openapi.ts
 │   │       └── swagger.ts
 │   ├── shared/
 │   │   ├── errors/
 │   │   │   ├── app-error.ts
-│   │   │   └── error-codes.ts
+│   │   │   ├── error-codes.ts
+│   │   │   └── is-pg-error.ts
 │   │   ├── middleware/
+│   │   │   ├── error.middleware.ts
+│   │   │   ├── not-found.middleware.ts
 │   │   │   ├── request-id.middleware.ts
 │   │   │   └── validate.middleware.ts
 │   │   └── types/
@@ -100,7 +107,9 @@ backend/
 │           └── health.routes.ts
 ├── tests/
 │   ├── env.test.ts
+│   ├── error-middleware.test.ts
 │   ├── http.test.ts
+│   ├── logger.test.ts
 │   ├── supabase.test.ts
 │   └── swagger.test.ts
 ├── .env                      # Local, không commit; chứa cấu hình và key Supabase
@@ -125,12 +134,16 @@ backend/
 | File | Trách nhiệm và API chính |
 | --- | --- |
 | `src/config/env.ts` | Load `.env` bằng dotenv; export `envSchema`, type `Env`, `env` đã validate. Env sai làm import thất bại, chỉ báo tên biến sai. |
-| `src/app.ts` | Export `createApp(env)` để lắp middleware/routes và Swagger trong development. Khi chạy trực tiếp: validate env, import Supabase client và gọi `app.listen()`. |
+| `src/app.ts` | Export `createApp(env)` để lắp middleware/routes và Swagger trong development. Khi chạy trực tiếp: validate env, cấu hình logger, import Supabase client và gọi `app.listen()`. |
 | `infrastructure/database/supabase.ts` | Export singleton `supabase`, khởi tạo từ project URL và secret key; không gửi request khi tạo client. |
+| `infrastructure/logger/logger.ts` | Export singleton `logger`, cấu hình transport theo môi trường, daily rotation và helper tạo metadata lỗi an toàn. |
 | `infrastructure/swagger/openapi.ts` | OpenAPI 3.0.3 document: GET /api/v1/health, request ID và response thành công. |
 | `infrastructure/swagger/swagger.ts` | Router của UI, JSON spec và assets; chỉ được app import trong development. |
 | `shared/errors/app-error.ts` | Một class `AppError`; giữ status/code/operational/details/cause. Không tạo nhiều error subclasses. |
 | `shared/errors/error-codes.ts` | Hằng `ERROR_CODES` và union type `ErrorCode`. |
+| `shared/errors/is-pg-error.ts` | Type guard nhận diện error object của Supabase/PostgREST. |
+| `shared/middleware/error.middleware.ts` | Chuẩn hóa lỗi client, Zod, AppError, PostgREST và system thành một JSON contract an toàn. |
+| `shared/middleware/not-found.middleware.ts` | Chuyển route không khớp thành `AppError` 404 để dùng chung error pipeline. |
 | `shared/middleware/request-id.middleware.ts` | Gán `req.requestId` và response `X-Request-Id`. |
 | `shared/middleware/validate.middleware.ts` | `validate({ body?, params?, query? })`, parse async, lưu kết quả tại `req.validated`. |
 | `shared/types/express.d.ts` | Bổ sung kiểu `requestId` và `validated` cho Express Request. |
@@ -150,7 +163,7 @@ Thứ tự thực tế:
 ```text
 requestId → helmet → cors → express.json(1mb)
           → Swagger /docs (chỉ development)
-          → /api/v1 routes → fallback mặc định của Express
+          → /api/v1 routes → JSON 404 → error middleware
 ```
 
 Theo yêu cầu thiết lập `/api/v1`, `app.ts` mount router API tại prefix này. Module chỉ khai báo đường dẫn tương đối; không lặp lại prefix. Endpoint health hiện là `/api/v1/health`; `/health` cũ và `/api/v1` không có handler nên trả 404.
@@ -167,17 +180,21 @@ Validation dùng `z.object({ body, params, query }).parseAsync(...)`. Dữ liệ
 
 `req.validated.body/params/query` có kiểu `unknown` ở lớp middleware chung. Khi thêm feature, module định nghĩa type bằng `z.infer<typeof schema>` và controller đọc kết quả với type của chính schema đã gắn vào route; không đọc lại raw input để bỏ qua validation. Chưa cần generic controller/helper framework.
 
-Express 5 tự chuyển rejected Promise của async middleware/controller vào luồng xử lý lỗi. Hiện chưa có custom error middleware, nên Express dùng error handler mặc định.
+Express 5 tự chuyển rejected Promise của async middleware/controller vào luồng xử lý lỗi. Custom error middleware nằm cuối pipeline, sau JSON 404.
 
 ## 6. Trạng thái logger và xử lý lỗi
 
-Hiện không có implementation logger, biến môi trường logger, custom 404 middleware hoặc custom error-handling middleware. `winston` và `winston-daily-rotate-file` chỉ còn là dependency được giữ lại theo yêu cầu; chưa có source code import chúng.
+Logger dùng singleton Winston im lặng trước khi được cấu hình, vì vậy import `createApp` không tạo side effect. Nhánh chạy trực tiếp cấu hình logger sau khi env hợp lệ: development dùng console có màu cùng hai file pretty text xoay theo ngày; test im lặng; production dùng pretty text không màu qua stdout/stderr. Mỗi entry có timestamp/level/message, metadata JSON thụt lề ở các dòng sau và stack riêng phía cuối. File local có giới hạn 20 MB, giữ 14 ngày; `application` chứa các mức từ `LOG_LEVEL` trở lên nhưng không ghi debug vào file, `error` chỉ chứa error.
 
-`AppError` và `ERROR_CODES` vẫn tồn tại vì code repository nghiệp vụ đang sử dụng chúng để biểu diễn lỗi. Chúng chưa được ánh xạ thành HTTP response bởi một middleware riêng. Route không khớp và lỗi chưa được xử lý dùng hành vi mặc định của Express cho đến khi chủ dự án tự bổ sung implementation mới.
+Error middleware chỉ log 5xx, không log validation/404/client 4xx bình thường. Metadata HTTP được allowlist gồm `requestId`, method, path không có query, status và error code. PostgREST thêm `dbCode` và `dbMessage` đã cắt tối đa 1.024 ký tự, bỏ control characters và redact Supabase secret/Bearer token. Không ghi PostgREST `details`/`hint`, toàn bộ request/error, headers, body hoặc response. Error stack bỏ dòng đầu chứa raw message và chỉ giữ call frames. Transport failure fallback bằng một thông báo stderr cố định để tránh recursive logging và lộ lỗi filesystem.
+
+Error response thống nhất dạng `{ success: false, error: { code, message, details? }, requestId }`. Middleware xử lý Zod validation, `AppError`, HTTP 4xx từ body parser, Supabase/PostgREST và unexpected system error. JSON sai trả 400, payload quá lớn trả 413, route không khớp trả JSON 404. Lỗi database/system không trả message, details, hint hoặc stack nội bộ.
+
+`AppError` nhận `ErrorCode` typed, status 400–599, optional safe details và cause. Repository/service chịu trách nhiệm chuyển lỗi database có ý nghĩa nghiệp vụ thành `AppError`; raw PostgREST error được trả thành `DATABASE_ERROR` 500 an toàn.
 
 ## 7. Environment, database và khởi động
 
-Bảy biến được schema quản lý:
+Chín biến được schema quản lý:
 
 | Biến | Validation/default |
 | --- | --- |
@@ -187,6 +204,8 @@ Bảy biến được schema quản lý:
 | `SUPABASE_SECRET_KEY` | Bắt buộc, dạng `sb_secret_...`; từ chối key bị che và key legacy |
 | `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn, dạng `sb_publishable_...` hoặc rỗng; chuẩn bị cho auth |
 | `SUPABASE_JWKS_URL` | Tùy chọn, URL HTTPS hoặc rỗng; chuẩn bị cho auth |
+| `LOG_LEVEL` | error/warn/info/debug; default info |
+| `LOG_DIR` | Chuỗi không rỗng; default logs; chỉ dùng cho file transport development |
 | `CORS_ORIGIN` | Bắt buộc: một HTTP(S) origin chính xác hoặc `*` |
 
 Schema kiểm tra cấu trúc URL và định dạng key, không xác minh tính hợp lệ của key với Supabase. Env sai sẽ throw lỗi chỉ chứa tên biến không hợp lệ, do Node báo ra stderr. Không có pipeline xử lý lỗi startup riêng.
@@ -208,10 +227,11 @@ Startup:
 ```text
 app.ts: chạy đoạn khởi động trực tiếp
 → dynamic import env + Zod validate
+→ configure logger theo NODE_ENV
 → import supabase.ts: khởi tạo client, chưa gửi request ra ngoài
 → createApp(env): lắp middleware/routes
 → app.listen(PORT)
-→ console: SERVER STARTED ON PORT <PORT> (chữ in hoa, xanh lá, đậm)
+→ logger.info: Server started + port
 ```
 
 Nếu env hoặc khởi tạo client không hợp lệ, đoạn khởi động không đến bước listen. Startup không kiểm tra network hoặc quyền của key trên Supabase thật. Lỗi startup, lỗi listen và fatal process errors do Node xử lý mặc định; không có custom process handlers hay pipeline shutdown.
@@ -256,9 +276,11 @@ Khi thay đổi dự án, cập nhật file này theo implementation thực tế
 
 - `npm run typecheck`: source và test qua strict type checking.
 - `npm run build`: biên dịch thành công.
-- `npm test`: **39 tests / 4 files** thành công sau khi gỡ logger và custom error middleware.
-- HTTP health/404 mặc định, trace ID và CORS.
+- `npm test`: **55 tests / 6 files** thành công sau khi triển khai logger.
+- HTTP health/JSON 404, trace ID và CORS.
 - Zod validation body/params/query, transformations, async refinement và env fail fast.
+- Error middleware: malformed JSON, payload quá lớn, AppError, PostgREST, generic HTTP 4xx và unexpected system error.
+- Logger: pretty format, env config, console-only production, development file rotation, phân tách application/error, không log 4xx, metadata DB và redaction.
 - Swagger UI/spec/JS/CSS trả thành công trong development; GET/HEAD của UI/spec/assets đều trả 404 trong test và production.
 - Supabase SDK khởi tạo không gọi network; query kiểm thử gửi `apikey` và `Authorization: Bearer ...` từ secret key qua fetch giả lập.
 

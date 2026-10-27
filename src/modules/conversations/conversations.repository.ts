@@ -6,14 +6,10 @@ async function findAll() {
   const { data, error } = await supabase
     .from("conversations")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("created_ata", { ascending: false });
 
   if (error) {
-    throw new AppError("Không thể lấy danh sách cuộc trò chuyện", {
-      statusCode: 500,
-      code: ERROR_CODES.DATABASE_ERROR,
-      cause: error,
-    });
+    throw error;
   }
 
   return data ?? [];

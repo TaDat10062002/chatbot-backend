@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { ERROR_CODES } from '../src/shared/errors/error-codes.js';
 import { requestIdMiddleware } from '../src/shared/middleware/request-id.middleware.js';
 import { validate } from '../src/shared/middleware/validate.middleware.js';
 
@@ -44,9 +45,14 @@ describe('HTTP foundation', () => {
   });
 
   it.each(['/missing', '/api/v1/missing', '/health', '/api/v1', '/api/v2/health'])(
-    'returns Express 404 for %s', async (path) => {
+    'returns the standard JSON 404 for %s', async (path) => {
     const response = await request(app).get(path).expect(404);
     expect(response.headers['x-request-id']).toBeDefined();
+    expect(response.body).toEqual({
+      success: false,
+      error: { code: ERROR_CODES.NOT_FOUND, message: 'Route not found' },
+      requestId: response.headers['x-request-id'],
+    });
   });
 
   it('handles preflight with CORS and request ID headers', async () => {

@@ -38,6 +38,7 @@ export const openApiDocument = {
               },
             },
           },
+          '500': { $ref: '#/components/responses/InternalServerError' },
         },
       },
     },
@@ -45,6 +46,48 @@ export const openApiDocument = {
   components: {
     headers: {
       RequestId: { description: 'Trace ID for this request.', schema: { type: 'string' } },
+    },
+    schemas: {
+      ErrorResponse: {
+        type: 'object',
+        required: ['success', 'error', 'requestId'],
+        properties: {
+          success: { type: 'boolean', enum: [false] },
+          error: {
+            type: 'object',
+            required: ['code', 'message'],
+            properties: {
+              code: { type: 'string' },
+              message: { type: 'string' },
+              details: {
+                description: 'Safe structured details for operational errors, when available.',
+              },
+            },
+          },
+          requestId: { type: 'string' },
+        },
+      },
+    },
+    responses: {
+      InternalServerError: {
+        description: 'An unexpected server error occurred.',
+        headers: {
+          'X-Request-Id': { $ref: '#/components/headers/RequestId' },
+        },
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/ErrorResponse' },
+            example: {
+              success: false,
+              error: {
+                code: 'INTERNAL_SERVER_ERROR',
+                message: 'Internal server error',
+              },
+              requestId: '550e8400-e29b-41d4-a716-446655440000',
+            },
+          },
+        },
+      },
     },
   },
 };

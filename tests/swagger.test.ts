@@ -43,6 +43,10 @@ describe('Swagger development-only documentation', () => {
     const health = await request(app).get('/api/v1/health').expect(200);
     expect(response.body.paths['/api/v1/health'].get.responses['200'].content['application/json'].example)
       .toEqual(health.body);
+    expect(response.body.paths['/api/v1/health'].get.responses['500'])
+      .toEqual({ $ref: '#/components/responses/InternalServerError' });
+    expect(response.body.components.schemas.ErrorResponse.required)
+      .toEqual(['success', 'error', 'requestId']);
     expect(response.text).not.toContain('SUPABASE_SECRET_KEY');
     expect(response.text).not.toContain('sb_secret_test_key');
     expect(response.text).not.toContain('https://example.supabase.co');
