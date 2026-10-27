@@ -58,11 +58,7 @@ describe('Swagger development-only documentation', () => {
       '/docs/swagger-ui-standalone-preset.js', '/docs/swagger-ui.css',
     ]) {
       const response = await request(app).get(path).expect(404);
-      expect(response.body).toEqual({
-        success: false,
-        error: { code: 'NOT_FOUND', message: 'Resource not found' },
-        requestId: response.headers['x-request-id'],
-      });
+      expect(response.headers['x-request-id']).toBeDefined();
       await request(app).head(path).expect(404);
     }
     await request(app).get('/api/v1/health').expect(200);

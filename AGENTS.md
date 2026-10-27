@@ -10,7 +10,9 @@ Yêu cầu bổ sung đã được áp dụng: `src/services/` dành cho tích h
 
 Swagger đã được người dùng yêu cầu bổ sung sau plan gốc. Chỉ import/mount `/docs` khi `NODE_ENV=development`; giữ UI, spec và assets không truy cập được trong test/production. Khi sửa API, cập nhật `src/infrastructure/swagger/openapi.ts` tương ứng.
 
-Theo yêu cầu đơn giản hóa của người dùng, `src/app.ts` là entry point duy nhất: validate env, cấu hình logger, khởi tạo Supabase SDK, tạo Express và `listen`. Hiện chưa cần quản lý lifecycle: không thêm graceful shutdown, signal/fatal-error handlers, timeout drain request hoặc flush log lúc thoát. Không tạo lại `server.ts` hay các cơ chế này theo plan cũ khi chưa được yêu cầu. HTTP tests dùng `createApp(env)`; import hàm này không tự khởi động ứng dụng.
+Theo yêu cầu đơn giản hóa của người dùng, `src/app.ts` là entry point duy nhất: validate env, khởi tạo Supabase SDK, tạo Express và `listen`. Hiện chưa cần quản lý lifecycle: không thêm graceful shutdown, signal/fatal-error handlers hoặc timeout drain request. Không tạo lại `server.ts` hay các cơ chế này theo plan cũ khi chưa được yêu cầu. HTTP tests dùng `createApp(env)`; import hàm này không tự khởi động ứng dụng.
+
+Implementation logger và custom error middleware/404 middleware đã được gỡ để người dùng tự viết. Không tự khôi phục các phần này khi chưa được yêu cầu. Giữ nguyên dependency `winston` và `winston-daily-rotate-file` trong package.
 
 Truy cập dữ liệu dùng `createAdminClient` từ `@supabase/server/core` với `SUPABASE_URL` và `SUPABASE_SECRET_KEY`, tạo client Supabase SDK thay cho `pg`/`DATABASE_URL` trong plan gốc. Client dùng chung nằm ở `src/infrastructure/database/supabase.ts`, chỉ dùng phía backend. Không đưa secret key vào frontend, Swagger hoặc log; không đăng nhập user trên client admin. `SUPABASE_PUBLISHABLE_KEY` và `SUPABASE_JWKS_URL` là tùy chọn chuẩn bị cho auth; chưa có middleware xác thực request. Khi có nghiệp vụ, repository gọi SDK và backend tự kiểm tra quyền truy cập dữ liệu.
 

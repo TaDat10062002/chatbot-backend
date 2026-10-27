@@ -38,17 +38,6 @@ export const openApiDocument = {
               },
             },
           },
-          default: {
-            description: 'A request parsing or server error.',
-            headers: {
-              'X-Request-Id': { $ref: '#/components/headers/RequestId' },
-            },
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/ErrorResponse' },
-              },
-            },
-          },
         },
       },
     },
@@ -56,25 +45,6 @@ export const openApiDocument = {
   components: {
     headers: {
       RequestId: { description: 'Trace ID for this request.', schema: { type: 'string' } },
-    },
-    schemas: {
-      ErrorResponse: {
-        type: 'object',
-        required: ['success', 'error', 'requestId'],
-        properties: {
-          success: { type: 'boolean', enum: [false] },
-          error: {
-            type: 'object',
-            required: ['code', 'message'],
-            properties: {
-              code: { type: 'string', example: 'INTERNAL_SERVER_ERROR' },
-              message: { type: 'string', example: 'Internal server error' },
-              details: { description: 'Optional client-safe error details.' },
-            },
-          },
-          requestId: { type: 'string' },
-        },
-      },
     },
   },
 };

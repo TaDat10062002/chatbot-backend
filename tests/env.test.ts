@@ -10,7 +10,7 @@ const valid = {
 describe('environment validation', () => {
   it('parses defaults and converts a valid port', () => {
     expect(envSchema.parse({ ...valid, PORT: '8080' })).toMatchObject({
-      NODE_ENV: 'development', PORT: 8080, LOG_LEVEL: 'info', LOG_DIR: 'logs',
+      NODE_ENV: 'development', PORT: 8080,
     });
   });
 
@@ -26,7 +26,7 @@ describe('environment validation', () => {
     { SUPABASE_JWKS_URL: 'not-a-url' },
     { SUPABASE_JWKS_URL: 'http://example.com/jwks.json' },
     { PORT: '' }, { PORT: '0' }, { PORT: '65536' }, { PORT: 'abc' },
-    { NODE_ENV: 'staging' }, { LOG_LEVEL: 'verbose' }, { LOG_DIR: ' ' },
+    { NODE_ENV: 'staging' },
     { CORS_ORIGIN: '' }, { CORS_ORIGIN: 'https://example.com/path' },
     { CORS_ORIGIN: 'https://a.example,https://b.example' },
   ])('rejects invalid configuration: %j', (override) => {

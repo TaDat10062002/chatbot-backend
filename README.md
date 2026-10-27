@@ -1,12 +1,12 @@
 # Chatbot Backend — nền tảng API
 
-Backend dựa trên [BACKEND_ARCHITECTURE_PLAN.md](BACKEND_ARCHITECTURE_PLAN.md) và các yêu cầu điều chỉnh: **Node.js + Express 5 + TypeScript strict + Supabase SDK + Zod + Winston**. `@supabase/server` tạo client SDK bằng `createAdminClient` với secret key mới.
+Backend dựa trên [BACKEND_ARCHITECTURE_PLAN.md](BACKEND_ARCHITECTURE_PLAN.md) và các yêu cầu điều chỉnh: **Node.js + Express 5 + TypeScript strict + Supabase SDK + Zod**. `@supabase/server` tạo client SDK bằng `createAdminClient` với secret key mới.
 
 Giai đoạn hiện tại có nền tảng, `GET /api/v1/health` và Swagger dành riêng cho development. Chưa có nghiệp vụ chatbot, authentication, bảng dữ liệu hay ORM.
 
 **Tài liệu tổng thể để chatbot/developer đọc ở lần tiếp theo:** [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). File này mô tả cấu trúc thực tế, trách nhiệm từng file, luồng xử lý, cấu hình, quy ước và giới hạn kiểm chứng.
 
-**Lộ trình đọc code và sơ đồ luồng:** [CODE_READING_GUIDE.md](CODE_READING_GUIDE.md), gồm thứ tự đọc file, khởi động cơ bản, HTTP request và xử lý lỗi.
+**Lộ trình đọc code và sơ đồ luồng:** [CODE_READING_GUIDE.md](CODE_READING_GUIDE.md), gồm thứ tự đọc file, khởi động cơ bản và HTTP request.
 
 ## Yêu cầu
 
@@ -54,8 +54,6 @@ Server validate env, khởi tạo Supabase client rồi mở HTTP port. Khởi t
 | `SUPABASE_SECRET_KEY` | Bắt buộc | Key backend dạng `sb_secret_...`, không dùng giá trị bị che |
 | `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | Key dạng `sb_publishable_...`, chuẩn bị cho auth |
 | `SUPABASE_JWKS_URL` | Tùy chọn | URL HTTPS của JWKS, chuẩn bị cho auth |
-| `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
-| `LOG_DIR` | `logs` | Thư mục log, tính từ thư mục chạy process nếu là đường dẫn tương đối |
 | `CORS_ORIGIN` | Bắt buộc | Một origin HTTP(S) đầy đủ, không có path/trailing slash, hoặc `*` |
 
 `.env.example` đặt `CORS_ORIGIN=http://localhost:5173`; đổi thành origin của frontend thực tế. Biến môi trường của process được ưu tiên hơn `.env`. Không commit `.env`.
@@ -96,9 +94,9 @@ Trên PowerShell có thể dùng `Invoke-RestMethod http://localhost:3000/api/v1
 - Swagger UI: [http://localhost:3000/docs/](http://localhost:3000/docs/).
 - OpenAPI JSON: [http://localhost:3000/docs/openapi.json](http://localhost:3000/docs/openapi.json).
 
-Swagger hiện mô tả `GET /api/v1/health`, request ID và cấu trúc lỗi chung; có thể dùng **Try it out** để gọi health trên cùng server.
+Swagger hiện mô tả `GET /api/v1/health` và request ID; có thể dùng **Try it out** để gọi health trên cùng server.
 
-`app.ts` chỉ import và mount router `/docs` khi `env.NODE_ENV === 'development'`. Trong `test` và `production`, UI, JSON spec và toàn bộ assets dưới `/docs` không được mount; GET/HEAD trả 404 theo error contract chung. Không có flag khác để mở Swagger ngoài development.
+`app.ts` chỉ import và mount router `/docs` khi `env.NODE_ENV === 'development'`. Trong `test` và `production`, UI, JSON spec và toàn bộ assets dưới `/docs` không được mount; GET/HEAD trả 404 mặc định của Express. Không có flag khác để mở Swagger ngoài development.
 
 `swagger-ui-express` và types nằm trong `devDependencies`. Source của spec là [src/infrastructure/swagger/openapi.ts](src/infrastructure/swagger/openapi.ts); cập nhật file này khi thêm hoặc sửa API. UI lấy JS/CSS từ server hiện tại và không dùng dịch vụ validator bên ngoài.
 
@@ -110,54 +108,33 @@ src/
 ├── config/env.ts               # Zod validate environment
 ├── infrastructure/
 │   ├── database/supabase.ts    # Supabase client dùng chung với secret
-│   ├── logger/logger.ts        # Winston và rotation
 │   └── swagger/                # OpenAPI spec và Swagger router chỉ dùng ở dev
 ├── shared/
 │   ├── errors/                 # AppError và error codes
-│   ├── middleware/             # Request ID, validation, 404, error handler
+│   ├── middleware/             # Request ID và validation
 │   └── types/express.d.ts      # Kiểu requestId và validated
 ├── routes/index.ts            # Mount module routes
 ├── services/                  # Tích hợp hệ thống bên thứ ba
 └── modules/health/             # Controller và route /api/v1/health
-tests/                         # HTTP, env, Supabase SDK, logging, Swagger
-logs/                          # Runtime logs; chỉ .gitkeep được đưa vào Git
+tests/                         # HTTP, env, Supabase SDK và Swagger
 ```
 
 Theo yêu cầu bổ sung, [src/services/](src/services/README.md) dành cho tích hợp hệ thống bên thứ ba. Service nghiệp vụ vẫn nằm trong từng module tại `src/modules/<feature>/`; service của module sẽ gọi service tích hợp khi cần.
 
-`src/app.ts` là entry point duy nhất. `createApp(env)` lắp Express; đoạn cuối file validate env, cấu hình logger, khởi tạo Supabase client rồi gọi `app.listen()`. Tests import `createApp(env)` để tạo app mà không gọi Supabase hoặc mở port ứng dụng.
+`src/app.ts` là entry point duy nhất. `createApp(env)` lắp Express; đoạn cuối file validate env, khởi tạo Supabase client rồi gọi `app.listen()`. Tests import `createApp(env)` để tạo app mà không gọi Supabase hoặc mở port ứng dụng.
 
 Client dùng chung được export dưới tên `supabase` từ `src/infrastructure/database/supabase.ts`. Khi có feature, repository của feature gọi SDK này để truy cập dữ liệu. Client tắt lưu session, tự refresh token và đọc session từ URL; không dùng client đặc quyền này để đăng nhập user.
 
-## Logging và xử lý lỗi
+## Request ID và xử lý lỗi
 
-- Console luôn có log; production dùng JSON để nền tảng thu thập stdout/stderr.
-- `application-YYYY-MM-DD.log` chứa `info/warn/error` theo `LOG_LEVEL`; `error-YYYY-MM-DD.log` chỉ chứa `error`. `debug` chỉ ra console khi bật.
-- Rotation theo ngày và khi file vượt khoảng `20 MB`; retention `14 ngày`. Không xóa file audit của rotation nếu cần tiếp tục quản lý retention.
-- File logs cần persistent disk để lưu lâu dài; cloud runtime cần thu thập stdout/stderr.
-- Không log request/response body, headers, cookie, password, token hoặc nguyên văn exception/cause. Stack chỉ giữ các dòng call site để debug.
-- Lỗi 5xx được log cùng request ID, method, path không có query string, status và code. Lỗi validation/404/4xx thông thường không ghi `error`.
-- Mỗi response có `X-Request-Id`. ID upstream hợp lệ được dùng lại; nếu không thì tạo UUID.
+Mỗi response có `X-Request-Id`. ID upstream hợp lệ được dùng lại; nếu không thì middleware tạo UUID.
 
-Tất cả lỗi dùng cùng contract:
+Hiện dự án không có implementation logger, custom 404 middleware hoặc error-handling middleware. Các lỗi chưa được route xử lý sẽ dùng hành vi mặc định của Express cho đến khi chủ dự án bổ sung implementation mới. Dependency `winston` và `winston-daily-rotate-file` vẫn được giữ trong `package.json` theo yêu cầu.
 
-```json
-{
-  "success": false,
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "Resource not found"
-  },
-  "requestId": "..."
-}
-```
-
-Validation dùng HTTP `400`, có thêm `error.details`. Stack và nội dung nội bộ không trả về client kể cả development. JSON lỗi cú pháp trả `400`, body quá `1 MB` trả `413`, encoding không hỗ trợ trả `415` theo cùng contract.
-
-Theo phạm vi hiện tại, ứng dụng chưa có quản lý lifecycle riêng: không có graceful shutdown, signal/fatal-error handlers, timeout chờ request hoặc flush log khi thoát. Lỗi ngoài luồng HTTP do Node.js xử lý mặc định; error middleware ở trên chỉ xử lý lỗi trong request.
+Ứng dụng cũng chưa có quản lý lifecycle riêng: không có graceful shutdown, signal/fatal-error handlers hoặc timeout chờ request.
 
 ## Kiểm thử và trạng thái
 
-Bộ test kiểm tra health, 404, request ID, CORS, JSON limit, Zod, AppError, async error, log rotation, headers xác thực của Supabase SDK và Swagger chỉ truy cập được trong development. SDK test dùng fetch giả lập, không kết nối Supabase thật và không tạo bảng. Các tests quản lý lifecycle đã được bỏ cùng tính năng tương ứng.
+Bộ test kiểm tra health, 404 mặc định, request ID, CORS, Zod, headers xác thực của Supabase SDK và Swagger chỉ truy cập được trong development. SDK test dùng fetch giả lập, không kết nối Supabase thật và không tạo bảng. Logger và custom error middleware chưa có test vì implementation tương ứng đã được gỡ theo yêu cầu.
 
 Kết quả kiểm chứng và phạm vi còn cần xác minh được ghi trong [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#9-trạng-thái-kiểm-chứng).

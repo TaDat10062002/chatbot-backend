@@ -9,8 +9,6 @@ export default defineConfig({
       SUPABASE_SECRET_KEY: 'sb_secret_test_key',
       PORT: '3000',
       CORS_ORIGIN: 'http://localhost:5173',
-      LOG_LEVEL: 'info',
-      LOG_DIR: 'logs',
     },
     restoreMocks: true,
   },
