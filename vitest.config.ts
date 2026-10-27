@@ -5,7 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: 'postgresql://test:test@127.0.0.1:5432/test',
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_test_key',
       PORT: '3000',
       CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',

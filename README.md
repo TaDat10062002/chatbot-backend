@@ -1,18 +1,18 @@
 # Chatbot Backend — nền tảng API
 
-Backend theo [BACKEND_ARCHITECTURE_PLAN.md](BACKEND_ARCHITECTURE_PLAN.md): **Node.js + Express 5 + TypeScript strict + PostgreSQL (`pg`) + Zod + Winston**.
+Backend dựa trên [BACKEND_ARCHITECTURE_PLAN.md](BACKEND_ARCHITECTURE_PLAN.md) và các yêu cầu điều chỉnh: **Node.js + Express 5 + TypeScript strict + Supabase SDK + Zod + Winston**. `@supabase/server` tạo client SDK bằng `createAdminClient` với secret key mới.
 
-Giai đoạn hiện tại chỉ có nền tảng và `GET /health`. Chưa có nghiệp vụ chatbot, authentication, bảng dữ liệu hay ORM.
+Giai đoạn hiện tại có nền tảng, `GET /api/v1/health` và Swagger dành riêng cho development. Chưa có nghiệp vụ chatbot, authentication, bảng dữ liệu hay ORM.
 
 **Tài liệu tổng thể để chatbot/developer đọc ở lần tiếp theo:** [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). File này mô tả cấu trúc thực tế, trách nhiệm từng file, luồng xử lý, cấu hình, quy ước và giới hạn kiểm chứng.
 
-**Lộ trình đọc code và sơ đồ luồng:** [CODE_READING_GUIDE.md](CODE_READING_GUIDE.md), gồm thứ tự đọc file, startup, HTTP request, xử lý lỗi và shutdown.
+**Lộ trình đọc code và sơ đồ luồng:** [CODE_READING_GUIDE.md](CODE_READING_GUIDE.md), gồm thứ tự đọc file, khởi động cơ bản, HTTP request và xử lý lỗi.
 
 ## Yêu cầu
 
 - Node.js từ `22.12.0`; môi trường triển khai này dùng Node.js `24.18.0`.
 - npm.
-- PostgreSQL trên Supabase và connection string hợp lệ.
+- Supabase project URL và `secret` key của project.
 
 ## Cài đặt và chạy
 
@@ -20,19 +20,29 @@ Giai đoạn hiện tại chỉ có nền tảng và `GET /health`. Chưa có ng
 npm ci
 ```
 
-Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Bản khởi tạo đã có `.env` nhưng để trống `DATABASE_URL` vì chưa được cung cấp credentials.
+Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Điền URL và secret key đầy đủ; hai biến auth bên dưới là tùy chọn:
 
-Điền `DATABASE_URL` trong `.env` bằng PostgreSQL connection string từ Supabase → **Connect**. Đây là database URL, không phải Supabase Project URL hay API key. Mã hóa URL các ký tự đặc biệt trong password. Theo [hướng dẫn kết nối Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres), dùng direct connection nếu mạng hỗ trợ hoặc session pooler nếu môi trường chỉ có IPv4.
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_your_key
+# Tùy chọn: chuẩn bị cho auth, chưa dùng để xác thực request
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
+SUPABASE_JWKS_URL=https://your-project.supabase.co/auth/v1/.well-known/jwks.json
+```
 
-Thiết lập TLS trong connection string theo cấu hình database, ví dụ `sslmode=verify-full` và CA phù hợp khi cần. `pg` đọc các tham số SSL trong connection string; xem [tài liệu SSL của node-postgres](https://node-postgres.com/features/ssl). Code không hardcode chế độ bỏ xác minh chứng chỉ.
+Lấy project URL và key từ Supabase Dashboard. Dự án không còn dùng `DATABASE_URL`, mật khẩu PostgreSQL hoặc package `pg`.
+
+`secret` chỉ được dùng ở backend, không đưa vào frontend, Swagger hoặc log. Key này bỏ qua RLS; khi bổ sung nghiệp vụ có user, backend phải tự kiểm tra quyền truy cập dữ liệu. [Tài liệu API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 
 ```sh
 npm run dev
 ```
 
+Khi server đã lắng nghe, console hiển thị thêm dòng **SERVER STARTED ON PORT 3000** màu xanh lá, in đậm (port theo cấu hình).
+
 PowerShell trên máy đang chặn `npm.ps1`: dùng **`npm.cmd`** thay cho `npm`, ví dụ `npm.cmd run dev`. Không cần thay execution policy.
 
-Server validate env, kiểm tra kết nối database rồi mới mở HTTP port. Thiếu/sai env hoặc database không kết nối được sẽ làm startup thất bại; không có chế độ tự bỏ qua database.
+Server validate env, khởi tạo Supabase client rồi mở HTTP port. Khởi tạo SDK không gửi request kiểm tra key hoặc query bảng. `/api/v1/health` chỉ xác nhận ứng dụng đang chạy; việc xác thực key/kết nối thật diễn ra khi có lời gọi Supabase.
 
 ## Cấu hình môi trường
 
@@ -40,7 +50,10 @@ Server validate env, kiểm tra kết nối database rồi mới mở HTTP port.
 | --- | --- | --- |
 | `NODE_ENV` | `development` | `development`, `test`, `production` |
 | `PORT` | `3000` | Số nguyên `1–65535` |
-| `DATABASE_URL` | Bắt buộc | URL `postgres://` hoặc `postgresql://` |
+| `SUPABASE_URL` | Bắt buộc | Project URL HTTP(S), ví dụ `https://your-project.supabase.co` |
+| `SUPABASE_SECRET_KEY` | Bắt buộc | Key backend dạng `sb_secret_...`, không dùng giá trị bị che |
+| `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | Key dạng `sb_publishable_...`, chuẩn bị cho auth |
+| `SUPABASE_JWKS_URL` | Tùy chọn | URL HTTPS của JWKS, chuẩn bị cho auth |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
 | `LOG_DIR` | `logs` | Thư mục log, tính từ thư mục chạy process nếu là đường dẫn tương đối |
 | `CORS_ORIGIN` | Bắt buộc | Một origin HTTP(S) đầy đủ, không có path/trailing slash, hoặc `*` |
@@ -51,10 +64,10 @@ Server validate env, kiểm tra kết nối database rồi mới mở HTTP port.
 
 | Lệnh | Công dụng |
 | --- | --- |
-| `npm run dev` | Chạy TypeScript bằng `tsx watch` |
+| `npm run dev` | Chạy `src/app.ts` bằng `tsx watch` |
 | `npm run typecheck` | Kiểm tra strict types của source và tests |
 | `npm run build` | Biên dịch `src/` sang `dist/` |
-| `npm start` | Chạy `dist/server.js`; phải build trước |
+| `npm start` | Chạy `dist/app.js`; phải build trước |
 | `npm test` | Build và chạy Vitest/Supertest |
 
 Production cần đặt `NODE_ENV=production` trong môi trường chạy, sau đó:
@@ -67,37 +80,54 @@ npm start
 Kiểm tra khi server đã chạy:
 
 ```sh
-curl http://localhost:3000/health
+curl http://localhost:3000/api/v1/health
 ```
 
 ```json
 { "status": "ok" }
 ```
 
-Trên PowerShell có thể dùng `Invoke-RestMethod http://localhost:3000/health` hoặc `curl.exe`. `/health` là liveness; không query database mỗi request. Chưa triển khai `/ready` hay `/api/v1` business routes.
+Trên PowerShell có thể dùng `Invoke-RestMethod http://localhost:3000/api/v1/health` hoặc `curl.exe`. `/api/v1/health` là liveness; không query database mỗi request. Router API được mount tại `/api/v1` trong `app.ts`; module khai báo đường dẫn tương đối. `/health` cũ và `/api/v1` không có handler nên trả 404. Chưa triển khai `/ready` hay business routes.
+
+## Swagger — chỉ trong development
+
+Đặt `NODE_ENV=development` trong `.env`, điền cấu hình Supabase rồi chạy `npm.cmd run dev`. Với port mặc định:
+
+- Swagger UI: [http://localhost:3000/docs/](http://localhost:3000/docs/).
+- OpenAPI JSON: [http://localhost:3000/docs/openapi.json](http://localhost:3000/docs/openapi.json).
+
+Swagger hiện mô tả `GET /api/v1/health`, request ID và cấu trúc lỗi chung; có thể dùng **Try it out** để gọi health trên cùng server.
+
+`app.ts` chỉ import và mount router `/docs` khi `env.NODE_ENV === 'development'`. Trong `test` và `production`, UI, JSON spec và toàn bộ assets dưới `/docs` không được mount; GET/HEAD trả 404 theo error contract chung. Không có flag khác để mở Swagger ngoài development.
+
+`swagger-ui-express` và types nằm trong `devDependencies`. Source của spec là [src/infrastructure/swagger/openapi.ts](src/infrastructure/swagger/openapi.ts); cập nhật file này khi thêm hoặc sửa API. UI lấy JS/CSS từ server hiện tại và không dùng dịch vụ validator bên ngoài.
 
 ## Cấu trúc
 
 ```text
 src/
-├── app.ts                      # Express và middleware; không listen
-├── server.ts                   # Startup, process errors, graceful shutdown
+├── app.ts                      # Cấu hình Express và listen
 ├── config/env.ts               # Zod validate environment
 ├── infrastructure/
-│   ├── database/postgres.ts    # Một PostgreSQL Pool dùng chung
-│   └── logger/logger.ts        # Winston, rotation, flush
+│   ├── database/supabase.ts    # Supabase client dùng chung với secret
+│   ├── logger/logger.ts        # Winston và rotation
+│   └── swagger/                # OpenAPI spec và Swagger router chỉ dùng ở dev
 ├── shared/
 │   ├── errors/                 # AppError và error codes
 │   ├── middleware/             # Request ID, validation, 404, error handler
 │   └── types/express.d.ts      # Kiểu requestId và validated
 ├── routes/index.ts            # Mount module routes
 ├── services/                  # Tích hợp hệ thống bên thứ ba
-└── modules/health/             # Controller và route /health
-tests/                         # HTTP, env, logging, lifecycle
+└── modules/health/             # Controller và route /api/v1/health
+tests/                         # HTTP, env, Supabase SDK, logging, Swagger
 logs/                          # Runtime logs; chỉ .gitkeep được đưa vào Git
 ```
 
 Theo yêu cầu bổ sung, [src/services/](src/services/README.md) dành cho tích hợp hệ thống bên thứ ba. Service nghiệp vụ vẫn nằm trong từng module tại `src/modules/<feature>/`; service của module sẽ gọi service tích hợp khi cần.
+
+`src/app.ts` là entry point duy nhất. `createApp(env)` lắp Express; đoạn cuối file validate env, cấu hình logger, khởi tạo Supabase client rồi gọi `app.listen()`. Tests import `createApp(env)` để tạo app mà không gọi Supabase hoặc mở port ứng dụng.
+
+Client dùng chung được export dưới tên `supabase` từ `src/infrastructure/database/supabase.ts`. Khi có feature, repository của feature gọi SDK này để truy cập dữ liệu. Client tắt lưu session, tự refresh token và đọc session từ URL; không dùng client đặc quyền này để đăng nhập user.
 
 ## Logging và xử lý lỗi
 
@@ -124,10 +154,10 @@ Tất cả lỗi dùng cùng contract:
 
 Validation dùng HTTP `400`, có thêm `error.details`. Stack và nội dung nội bộ không trả về client kể cả development. JSON lỗi cú pháp trả `400`, body quá `1 MB` trả `413`, encoding không hỗ trợ trả `415` theo cùng contract.
 
-`SIGINT`/`SIGTERM`: ngừng nhận request → chờ request hiện tại → đóng pool → flush log → thoát. Thời hạn shutdown là `10 giây`; hết hạn sẽ thoát mã `1`. Fatal process errors cũng đóng tài nguyên rồi thoát mã `1`.
+Theo phạm vi hiện tại, ứng dụng chưa có quản lý lifecycle riêng: không có graceful shutdown, signal/fatal-error handlers, timeout chờ request hoặc flush log khi thoát. Lỗi ngoài luồng HTTP do Node.js xử lý mặc định; error middleware ở trên chỉ xử lý lỗi trong request.
 
 ## Kiểm thử và trạng thái
 
-Bộ test kiểm tra health, 404, request ID, CORS, JSON limit, Zod, AppError, async error, log rotation, lưu log cuối và vòng đời server. Test vòng đời chạy server đã build với HTTP socket thật nhưng **mock I/O của PostgreSQL**, không truy cập Supabase và không tạo bảng.
+Bộ test kiểm tra health, 404, request ID, CORS, JSON limit, Zod, AppError, async error, log rotation, headers xác thực của Supabase SDK và Swagger chỉ truy cập được trong development. SDK test dùng fetch giả lập, không kết nối Supabase thật và không tạo bảng. Các tests quản lý lifecycle đã được bỏ cùng tính năng tương ứng.
 
 Kết quả kiểm chứng và phạm vi còn cần xác minh được ghi trong [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#9-trạng-thái-kiểm-chứng).

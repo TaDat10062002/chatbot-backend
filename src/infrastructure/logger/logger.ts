@@ -6,7 +6,7 @@ import type { Env } from '../../config/env.js';
 
 type LoggerConfig = Pick<Env, 'NODE_ENV' | 'LOG_LEVEL' | 'LOG_DIR'>;
 
-// This console transport also handles failures before environment validation.
+// File transports are configured when the application starts.
 export const logger = winston.createLogger({
   level: 'info',
   format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
@@ -18,9 +18,7 @@ logger.on('error', () => {
   process.stderr.write('Logger transport failure\n');
 });
 
-export function configureLogger(config: LoggerConfig = {
-  NODE_ENV: 'development', LOG_LEVEL: 'info', LOG_DIR: 'logs',
-}): void {
+export function configureLogger(config: LoggerConfig): void {
   mkdirSync(config.LOG_DIR, { recursive: true });
   const rotation = {
     dirname: config.LOG_DIR,
@@ -66,18 +64,3 @@ export function errorMetadata(error: unknown): { stack?: string } {
   return stack ? { stack } : {};
 }
 
-export async function flushLogger(): Promise<void> {
-  const files = logger.transports.filter((transport) => transport instanceof DailyRotateFile);
-  await new Promise<void>((resolve) => {
-    logger.once('finish', resolve);
-    logger.end();
-  });
-  // Winston finishes before DailyRotateFile's underlying file stream is drained.
-  await Promise.all(files.map((transport) => new Promise<void>((resolve) => {
-    transport.logStream.end(resolve);
-  })));
-  await Promise.all([process.stdout, process.stderr].map((stream) => new Promise<void>((resolve) => {
-    stream.write('', () => resolve());
-  })));
-  logger.close();
-}

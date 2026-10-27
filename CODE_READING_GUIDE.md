@@ -1,6 +1,6 @@
 # Sơ đồ đọc code backend
 
-Tài liệu này hướng dẫn đọc implementation hiện tại. Bắt đầu bằng một request `/health` để thấy đường đi đầy đủ từ đầu vào đến response, sau đó đọc lỗi, validation và vòng đời server.
+Tài liệu này hướng dẫn đọc implementation hiện tại. Bắt đầu bằng một request `/api/v1/health` để thấy đường đi đầy đủ từ đầu vào đến response, sau đó đọc lỗi, validation và đoạn khởi động cơ bản.
 
 ## 1. Thứ tự đọc đề xuất
 
@@ -8,11 +8,11 @@ Mũi tên trong sơ đồ này là **thứ tự đọc**, không phải thứ t�
 
 ```mermaid
 flowchart TD
-    A["1. package.json — lệnh chạy"] --> B["2. app.ts — bản đồ middleware"]
+    A["1. package.json — lệnh chạy"] --> B["2. app.ts: createApp — bản đồ middleware"]
     B --> C["3. routes/index.ts → health.routes.ts → health.controller.ts"]
     C --> D["4. shared/ — request ID, validation, lỗi"]
-    D --> E["5. env.ts → logger.ts → postgres.ts"]
-    E --> F["6. server.ts — start, shutdown, process errors"]
+    D --> E["5. env.ts → logger.ts → supabase.ts"]
+    E --> F["6. app.ts: đoạn khởi động và listen"]
     F --> G["7. services/README.md — vị trí tích hợp bên thứ ba"]
     G --> H["8. tests/ — các tình huống cụ thể"]
 ```
@@ -20,36 +20,36 @@ flowchart TD
 | Bước | File cần đọc | Đọc xong cần trả lời được |
 | --- | --- | --- |
 | 1 | [package.json](package.json), sau đó xem [tsconfig.json](tsconfig.json) khi cần hiểu build | `dev`, `build`, `start`, `test` chạy gì? Source nằm ở `src/`, file build nằm ở đâu? |
-| 2 | [src/app.ts](src/app.ts) | Request đi qua middleware theo thứ tự nào? Router được gắn ở đâu? Error handler nằm ở đâu? |
-| 3 | [routes/index.ts](src/routes/index.ts) → [health.routes.ts](src/modules/health/health.routes.ts) → [health.controller.ts](src/modules/health/health.controller.ts) | `/health` được khai báo ở đâu, gọi hàm nào, trả response gì? |
+| 2 | [src/app.ts](src/app.ts): phần `createApp(env)` | Request đi qua middleware theo thứ tự nào? Router được gắn ở đâu? Vì sao Swagger chỉ được import/mount khi development? Error handler nằm ở đâu? |
+| 3 | [routes/index.ts](src/routes/index.ts) → [health.routes.ts](src/modules/health/health.routes.ts) → [health.controller.ts](src/modules/health/health.controller.ts) | `/api/v1/health` được khai báo ở đâu, gọi hàm nào, trả response gì? |
 | 4 | Các file trong `shared/` theo thứ tự chi tiết ở mục 4 bên dưới | Request ID được tạo thế nào? Dữ liệu đã validate nằm ở đâu? Lỗi trở thành response ra sao? |
-| 5 | [env.ts](src/config/env.ts) → [logger.ts](src/infrastructure/logger/logger.ts) → [postgres.ts](src/infrastructure/database/postgres.ts) | Cấu hình hợp lệ là gì? Log đi đâu? Database pool được tạo, kiểm tra và đóng thế nào? |
-| 6 | [server.ts](src/server.ts): đọc `start()` trước, `shutdown()` sau, rồi các `process.on(...)` | Khi nào HTTP port được mở? Nếu startup thất bại hoặc nhận tín hiệu tắt thì chuyện gì xảy ra? |
+| 5 | [env.ts](src/config/env.ts) → [logger.ts](src/infrastructure/logger/logger.ts) → [supabase.ts](src/infrastructure/database/supabase.ts) | Cấu hình hợp lệ là gì? Log đi đâu? Client SDK dùng project URL và secret key như thế nào? |
+| 6 | Quay lại `src/app.ts`: đoạn cuối file từ guard đến `app.listen()` | Khi nào HTTP port được mở? Vì sao import hàm tạo app trong test không khởi động server? |
 | 7 | [services/README.md](src/services/README.md) | Service nghiệp vụ và service tích hợp bên thứ ba sẽ nằm ở đâu? |
-| 8 | [http.test.ts](tests/http.test.ts) → [env.test.ts](tests/env.test.ts) → [server.test.ts](tests/server.test.ts) → [logger.test.ts](tests/logger.test.ts) | Mỗi hành vi ở trên được kiểm chứng bằng tình huống nào? |
+| 8 | [http.test.ts](tests/http.test.ts) → [env.test.ts](tests/env.test.ts) → [supabase.test.ts](tests/supabase.test.ts) → [logger.test.ts](tests/logger.test.ts) → [swagger.test.ts](tests/swagger.test.ts) | Mỗi hành vi ở trên được kiểm chứng bằng tình huống nào? |
 
-`server.ts` là entry point thực tế. Đặt nó ở bước 6 của lộ trình đọc để bạn đã hiểu các thành phần mà nó gọi.
+`app.ts` là entry point duy nhất. Đọc phần tạo Express ở bước 2, sau đó quay lại đoạn khởi động ở bước 6 khi đã hiểu các thành phần mà nó gọi.
 
 ## 2. Luồng khởi động thực tế
 
 ```mermaid
 flowchart TD
-    A["npm run dev"] --> B["tsx watch src/server.ts"]
-    B --> C["Logger console ban đầu và process handlers"]
-    C --> D["start(): import env.ts — dotenv + Zod"]
+    A["npm run dev"] --> B["tsx watch src/app.ts"]
+    B --> C["Guard: file đang được chạy trực tiếp"]
+    C --> D["Import env.ts — dotenv + Zod"]
     D --> E["configureLogger(env)"]
-    E --> F["Import postgres.ts — tạo Pool"]
-    F --> G["connectDatabase(): lấy client rồi release"]
-    G --> H["Import app.ts — lắp middleware và routes"]
-    H --> I["createServer(app) → listen(PORT)"]
+    E --> F["Import supabase.ts — tạo SDK client"]
+    F --> H["createApp(env) — lắp middleware và routes"]
+    H --> I["app.listen(PORT)"]
     I --> J["Log Server started — sẵn sàng nhận request"]
-    D -- "Env sai" --> K["Log startup failure → shutdown → exit 1"]
-    G -- "Kết nối thất bại" --> K
+    D -- "Env sai" --> K["Node báo lỗi startup; không mở HTTP port"]
 ```
 
-Đọc `start()` trong `server.ts` và lần theo từng hàm được gọi. `npm start` chạy `dist/server.js` đã build với cùng luồng. Một pool được tạo cho toàn process. HTTP port chỉ được mở sau khi kiểm tra kết nối database thành công.
+Đọc đoạn cuối `app.ts` và lần theo từng hàm được gọi. `npm start` chạy `dist/app.js` đã build với cùng luồng. `supabase.ts` gọi `createAdminClient` từ `@supabase/server/core` với URL và `SUPABASE_SECRET_KEY` đã validate. Một client được tạo cho toàn process. Khởi tạo SDK chưa gửi request kiểm tra key/database. Publishable key và JWKS URL được khai báo để chuẩn bị cho auth; chưa có middleware xác thực request.
 
-`app.ts` cấu hình Express; nó không gọi `listen()` và không kết nối database. Việc import nó trong HTTP tests vì vậy không cần Supabase thật.
+Guard ở cuối `app.ts` chỉ chạy phần cấu hình môi trường/logger, khởi tạo SDK và listen khi file được chạy trực tiếp. HTTP tests import hàm `createApp(env)` và gọi riêng hàm này, nên không gọi Supabase hay mở port ứng dụng. Hiện không có hàm start/shutdown hoặc custom process handlers.
+
+Khi đọc `app.ts`, chú ý nhánh `if (env.NODE_ENV === 'development')`: nhánh này dynamic import [swagger.ts](src/infrastructure/swagger/swagger.ts) rồi mount `/docs`. Ở test/production, cả import và mount đều được bỏ qua. [openapi.ts](src/infrastructure/swagger/openapi.ts) chứa tài liệu API hiện tại; không cần xem Swagger như một lớp xử lý nghiệp vụ.
 
 ## 3. Luồng một HTTP request
 
@@ -60,9 +60,11 @@ flowchart TD
     C --> D["cors — CORS headers"]
     D -- "Preflight" --> P["204 response"]
     D -- "Request thông thường" --> E["express.json — đọc JSON, giới hạn 1 MB"]
-    E --> F["routes/index.ts"]
+    E --> S{"Development và URL tài liệu /docs?"}
+    S -- "Có" --> T["Swagger router: UI / spec / assets"]
+    S -- "Không" --> F["/api/v1 → routes/index.ts"]
     E -- "JSON lỗi / quá lớn" --> X["errorHandlerMiddleware"]
-    F -- "GET /health" --> G["health.routes.ts"]
+    F -- "GET /api/v1/health" --> G["health.routes.ts"]
     G --> H["health.controller.ts: getHealth"]
     H --> I["200: status = ok"]
     F -- "Không khớp route" --> N["notFoundMiddleware → AppError 404"]
@@ -72,7 +74,9 @@ flowchart TD
 
 Khi đọc `app.ts`, theo dõi từng dòng `app.use(...)`. Trong các middleware của dự án, `next()` chuyển sang bước tiếp theo; `next(error)` chuyển vào luồng xử lý lỗi. Controller health gọi `res.json(...)` và kết thúc response, không tiếp tục đến middleware 404.
 
-`GET /health` hiện không có business service/repository, không gọi bên thứ ba và không query database mỗi request. Database đã được kiểm tra ở startup; health là kiểm tra process đang chạy.
+`GET /api/v1/health` hiện không có business service/repository, không gọi Supabase và không query database. Health là kiểm tra process đang chạy, không xác nhận project URL/key có hoạt động với Supabase thật hay không.
+
+Swagger UI ở `/docs/`, JSON spec ở `/docs/openapi.json`. Trong test/production, các URL tài liệu không có router tương ứng nên đi đến 404. Trên Swagger UI, **Try it out** gửi một request mới tới `/api/v1/health`, đi qua luồng HTTP thông thường ở trên.
 
 ## 4. Đọc phần dùng chung như thế nào?
 
@@ -87,7 +91,7 @@ Khi đọc `app.ts`, theo dõi từng dòng `app.use(...)`. Trong các middlewar
 | 5 | [not-found.middleware.ts](src/shared/middleware/not-found.middleware.ts) | Ví dụ cụ thể tạo `AppError` và truyền vào error handler. |
 | 6 | [error-handler.middleware.ts](src/shared/middleware/error-handler.middleware.ts) | Phân loại lỗi → chọn HTTP status/code → log nếu là 5xx → trả response chung. |
 
-Middleware `validate()` đã được triển khai nhưng **chưa gắn vào route production nào**. `/health` không cần schema đầu vào. Để xem validation hoạt động, đọc route `/input/:id` được dựng riêng trong `tests/http.test.ts`:
+Middleware `validate()` đã được triển khai nhưng **chưa gắn vào route production nào**. `/api/v1/health` không cần schema đầu vào. Để xem validation hoạt động, đọc route `/input/:id` được dựng riêng trong `tests/http.test.ts`:
 
 ```text
 Request có body/params/query
@@ -107,25 +111,7 @@ Trong error handler, lần theo ba trường hợp chính:
 
 HTTP 4xx thông thường không được ghi thành error log. Khi đọc log 5xx, dùng `requestId` để đối chiếu với ID client nhận được.
 
-## 5. Luồng tắt server
-
-Sau khi hiểu `start()`, quay lại đọc `shutdown()` và các handler ở `server.ts`:
-
-```text
-SIGINT / SIGTERM
-→ shutdown()
-→ ngừng nhận request mới, chờ request đang xử lý
-→ disconnectDatabase() → pool.end()
-→ log Server stopped
-→ flushLogger() → chờ log ghi xong
-→ exit 0
-```
-
-`uncaughtException`, `unhandledRejection`, lỗi startup hoặc lỗi HTTP server dẫn đến shutdown với mã thoát `1`. Có cờ chống đóng lặp và deadline 10 giây; quá deadline thì buộc thoát mã `1`.
-
-Điểm cần đọc kỹ trong `logger.ts`: `flushLogger()` chờ cả Winston và underlying file streams. Đây là bước bảo đảm log cuối được ghi trước khi process thoát trong shutdown bình thường.
-
-## 6. Vị trí của service khi có nghiệp vụ sau này
+## 5. Vị trí của service khi có nghiệp vụ sau này
 
 Sơ đồ dưới là hướng mở rộng đã ghi trong tài liệu. Hiện chưa có các service/repository nghiệp vụ hay client bên thứ ba này:
 
@@ -133,22 +119,23 @@ Sơ đồ dưới là hướng mở rộng đã ghi trong tài liệu. Hiện ch
 Controller của module
     ↓
 modules/<feature>/*.service.ts — nghiệp vụ
-    ├── Repository của module → pg.Pool → PostgreSQL
+    ├── Repository của module → Supabase SDK → Supabase Data API
     └── src/services/ → API/SDK của hệ thống bên thứ ba
 ```
 
 Khi đọc dự án hiện tại, chỉ cần biết vị trí và trách nhiệm này. `src/services/` hiện chứa README hướng dẫn.
 
-## 7. Dùng tests để tự kiểm tra mức độ hiểu
+## 6. Dùng tests để tự kiểm tra mức độ hiểu
 
 | Đọc test | Thử giải thích trước khi xem assertion |
 | --- | --- |
-| `http.test.ts` | `/health`, đường dẫn không tồn tại, JSON sai và lỗi async sẽ trả gì? ID ở response liên hệ với log như thế nào? |
-| `env.test.ts` | PORT hoặc DATABASE_URL sai thì schema chấp nhận hay từ chối? |
-| `server.test.ts` | Tắt server khi request chưa xong thì pool đóng lúc nào? Fatal error làm process thoát mã bao nhiêu? |
-| `logger.test.ts` | Info/error được ghi vào file nào? Đổi ngày hoặc shutdown thì log được xử lý thế nào? |
+| `http.test.ts` | `/api/v1/health`, đường dẫn không tồn tại, JSON sai và lỗi async sẽ trả gì? ID ở response liên hệ với log như thế nào? |
+| `env.test.ts` | PORT hoặc SUPABASE_URL sai, secret key trống thì schema chấp nhận hay từ chối? |
+| `supabase.test.ts` | SDK có gửi đúng header xác thực không? Việc khởi tạo client có gọi network không? |
+| `logger.test.ts` | Info/error được ghi vào file nào? Đổi ngày thì log được xử lý thế nào? |
+| `swagger.test.ts` | UI/spec/assets có mở trong development và đều trả 404 trong test/production không? |
 
-`tests/fixtures/server-process.mjs` hỗ trợ test lifecycle: chạy server trong process con, mock I/O PostgreSQL và gửi sự kiện kiểm thử qua IPC. Nó không phải entry point production.
+Tests tạo Express app riêng; phần quản lý lifecycle và các tests tương ứng đã được bỏ theo yêu cầu hiện tại.
 
 Các lệnh kiểm tra:
 

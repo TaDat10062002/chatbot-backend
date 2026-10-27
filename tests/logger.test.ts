@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import { configureLogger, flushLogger, logger } from '../src/infrastructure/logger/logger.js';
+import { configureLogger, logger } from '../src/infrastructure/logger/logger.js';
 
-it('writes separate log levels, rotates by day and flushes the last entry', async () => {
+it('writes separate log levels and rotates by day', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'chatbot-backend-logger-'));
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 26, 12));
@@ -29,7 +29,15 @@ it('writes separate log levels, rotates by day and flushes the last entry', asyn
     vi.setSystemTime(new Date(2026, 9, 27, 12));
     logger.info('second-day-info');
     logger.error('last-entry');
-    await flushLogger();
+    const transports = logger.transports.filter((transport) => transport instanceof DailyRotateFile);
+    await new Promise<void>((done) => {
+      logger.once('finish', done);
+      logger.end();
+    });
+    await Promise.all(transports.map((transport) => new Promise<void>((done) => {
+      transport.logStream.end(done);
+    })));
+    logger.close();
     flushed = true;
 
     const files = await readdir(directory);

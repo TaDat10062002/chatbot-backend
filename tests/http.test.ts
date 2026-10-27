@@ -2,7 +2,8 @@ import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { app } from '../src/app.js';
+import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { AppError } from '../src/shared/errors/app-error.js';
 import { ERROR_CODES } from '../src/shared/errors/error-codes.js';
 import { requestIdMiddleware } from '../src/shared/middleware/request-id.middleware.js';
@@ -10,6 +11,7 @@ import { validate } from '../src/shared/middleware/validate.middleware.js';
 import { errorHandlerMiddleware } from '../src/shared/middleware/error-handler.middleware.js';
 import { logger } from '../src/infrastructure/logger/logger.js';
 
+const app = await createApp(env);
 const testApp = express();
 testApp.use(requestIdMiddleware);
 testApp.use(express.json());
@@ -49,7 +51,7 @@ beforeEach(() => {
 
 describe('HTTP foundation', () => {
   it('serves health with a generated request ID and security headers', async () => {
-    const response = await request(app).get('/health').expect(200);
+    const response = await request(app).get('/api/v1/health').expect(200);
     expect(response.body).toEqual({ status: 'ok' });
     expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
@@ -57,19 +59,20 @@ describe('HTTP foundation', () => {
   });
 
   it('preserves an upstream request ID', async () => {
-    const response = await request(app).get('/health').set('X-Request-Id', 'upstream-123');
+    const response = await request(app).get('/api/v1/health').set('X-Request-Id', 'upstream-123');
     expect(response.headers['x-request-id']).toBe('upstream-123');
   });
 
   it('replaces an invalid or oversized upstream ID', async () => {
     for (const id of ['contains spaces', 'a'.repeat(129)]) {
-      const response = await request(app).get('/health').set('X-Request-Id', id);
+      const response = await request(app).get('/api/v1/health').set('X-Request-Id', id);
       expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     }
   });
 
-  it('returns the standard 404 without logging an error', async () => {
-    const response = await request(app).get('/missing').expect(404);
+  it.each(['/missing', '/api/v1/missing', '/health', '/api/v1', '/api/v2/health'])(
+    'returns the standard 404 for %s without logging an error', async (path) => {
+    const response = await request(app).get(path).expect(404);
     expect(response.body).toEqual({
       success: false,
       error: { code: 'NOT_FOUND', message: 'Resource not found' },
@@ -79,7 +82,7 @@ describe('HTTP foundation', () => {
   });
 
   it('handles preflight with CORS and request ID headers', async () => {
-    const response = await request(app).options('/health')
+    const response = await request(app).options('/api/v1/health')
       .set('Origin', 'http://localhost:5173')
       .set('Access-Control-Request-Method', 'GET').expect(204);
     expect(response.headers['access-control-allow-origin']).toBe('http://localhost:5173');
@@ -88,7 +91,7 @@ describe('HTTP foundation', () => {
   });
 
   it('normalizes malformed JSON without leaking the body', async () => {
-    const response = await request(app).post('/health').set('Content-Type', 'application/json')
+    const response = await request(app).post('/api/v1/health').set('Content-Type', 'application/json')
       .send('{"password":"private-password"').expect(400);
     expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(response.body.requestId).toBe(response.headers['x-request-id']);
@@ -97,7 +100,7 @@ describe('HTTP foundation', () => {
   });
 
   it('enforces the JSON body limit with a standard error', async () => {
-    const response = await request(app).post('/health').send({ data: 'x'.repeat(1024 * 1024) })
+    const response = await request(app).post('/api/v1/health').send({ data: 'x'.repeat(1024 * 1024) })
       .expect(413);
     expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
     expect(response.body.requestId).toBe(response.headers['x-request-id']);
@@ -105,7 +108,7 @@ describe('HTTP foundation', () => {
   });
 
   it('rejects an unsupported JSON charset', async () => {
-    const response = await request(app).post('/health')
+    const response = await request(app).post('/api/v1/health')
       .set('Content-Type', 'application/json; charset=iso-8859-1').send('{}').expect(415);
     expect(response.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
     expect(logger.error).not.toHaveBeenCalled();
