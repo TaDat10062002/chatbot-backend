@@ -29,13 +29,15 @@ export const conversationService = {
 
     const hasMore = conversations.length > limit;
     const data = conversations.slice(0, limit);
+    const lastConversation = data.at(-1);
 
-    const nextCursor = hasMore
-      ? encodeCursor({
-          updated_at: data[data.length - 1].updated_at,
-          id: data[data.length - 1].id,
-        })
-      : null;
+    const nextCursor =
+      hasMore && lastConversation
+        ? encodeCursor({
+            updated_at: lastConversation.updated_at,
+            id: lastConversation.id,
+          })
+        : null;
 
     return { hasMore, data, nextCursor };
   },

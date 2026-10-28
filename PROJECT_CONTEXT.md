@@ -273,6 +273,8 @@ npm start
 
 Để đồng bộ model/type từ schema Supabase thật, đặt Session pooler URI cổng `5432` vào `DATABASE_URL` trong `.env`, rồi chạy `npm.cmd run db:pull`. Lệnh chạy introspection trước và `prisma generate` sau; nó không migrate, push schema hay thay đổi dữ liệu. `npm.cmd run db:generate` chỉ sinh lại type từ schema Prisma hiện có.
 
+Để sinh type dùng trực tiếp cho Supabase SDK, đặt project reference vào `SUPABASE_PROJECT_ID` trong `.env` rồi chạy `npm.cmd run sync-database`. Script đọc biến này bằng `dotenv`, gọi Supabase CLI và chỉ ghi `src/database.types.ts` sau khi CLI chạy thành công; project ID không hardcode trong `package.json` và không được runtime Express đọc.
+
 `npm test` build trước rồi chạy Vitest. `vitest.config.ts` đặt env riêng cho test, không sử dụng Supabase thật. `tsconfig.test.json` kiểm tra type cả source/test và không phát sinh JS.
 
 `npm run dev` chạy `tsx watch src/app.ts`; `npm start` chạy `node dist/app.js`. Alias `@/*` được khai báo tại `tsconfig.json`, ánh xạ cho tests tại `vitest.config.ts`, và được `tsc-alias` chuyển đổi sau build. Các tests HTTP/Swagger tạo app riêng bằng `createApp(env)`; không có test harness lifecycle hoặc fixture preload server.

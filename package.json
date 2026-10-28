@@ -14,7 +14,8 @@
     "db:generate": "prisma generate",
     "db:pull": "prisma db pull && prisma generate",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
-    "test": "npm run build && vitest run"
+    "test": "npm run build && vitest run",
+    "sync-database": "node scripts/sync-database-types.mjs"
   },
   "dependencies": {
     "@prisma/client": "^7.10.1",
@@ -35,6 +36,7 @@
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
     "prisma": "^7.10.1",
+    "supabase": "^2.122.0",
     "supertest": "^7.3.1",
     "swagger-ui-express": "^5.0.1",
     "tsc-alias": "^1.9.9",

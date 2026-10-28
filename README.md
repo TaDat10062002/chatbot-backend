@@ -28,6 +28,8 @@ SUPABASE_SECRET_KEY=sb_secret_your_key
 # Tùy chọn: chuẩn bị cho auth, chưa dùng để xác thực request
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 SUPABASE_JWKS_URL=https://your-project.supabase.co/auth/v1/.well-known/jwks.json
+# Chỉ dùng bởi Supabase CLI để sinh src/database.types.ts
+SUPABASE_PROJECT_ID=your-project-ref
 # Chỉ dùng bởi Prisma CLI để introspect schema; lấy Session pooler URI ở Dashboard > Connect
 DATABASE_URL=postgresql://postgres.your-project-ref:your-db-password@your-pooler-host:5432/postgres
 LOG_LEVEL=info
@@ -58,6 +60,7 @@ Server validate env, cấu hình logger, khởi tạo Supabase client rồi mở
 | `SUPABASE_SECRET_KEY` | Bắt buộc | Key backend dạng `sb_secret_...`, không dùng giá trị bị che |
 | `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | Key dạng `sb_publishable_...`, chuẩn bị cho auth |
 | `SUPABASE_JWKS_URL` | Tùy chọn | URL HTTPS của JWKS, chuẩn bị cho auth |
+| `SUPABASE_PROJECT_ID` | Bắt buộc khi chạy `sync-database` | Project reference dùng bởi Supabase CLI; không được đọc bởi ứng dụng Express |
 | `DATABASE_URL` | Bắt buộc khi chạy Prisma CLI | PostgreSQL Session pooler URI lấy từ Supabase Dashboard; không dùng Supabase API key |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` hoặc `debug` |
 | `LOG_DIR` | `logs` | Thư mục log xoay vòng dùng trong development |
@@ -75,6 +78,7 @@ Server validate env, cấu hình logger, khởi tạo Supabase client rồi mở
 | `npm start` | Chạy `dist/app.js`; phải build trước |
 | `npm run db:pull` | Introspect schema `public` từ Supabase rồi sinh Prisma model types |
 | `npm run db:generate` | Sinh lại Prisma model types từ `prisma/schema.prisma` hiện có, không kết nối database |
+| `npm run sync-database` | Sinh Supabase SDK types từ schema `public` vào `src/database.types.ts` |
 | `npm test` | Build và chạy Vitest/Supertest |
 
 ## Kéo database types từ Supabase bằng Prisma
