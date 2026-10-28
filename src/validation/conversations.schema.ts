@@ -20,3 +20,11 @@ export const cursorSchema = z.object({
 });
 
 export type Cursor = z.infer<typeof cursorSchema>;
+
+export const getConversationParamsSchema = z.object({
+  id: z.uuid({ message: "Conversation ID must be a valid UUID" }),
+});
+
+export type GetConversationParams = z.infer<
+  typeof getConversationParamsSchema
+>;

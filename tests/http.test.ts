@@ -7,6 +7,7 @@ import { env } from '@/config/env.js';
 import { ERROR_CODES } from '@/shared/errors/error-codes.js';
 import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.js';
 import { validate } from '@/shared/middleware/validate.middleware.js';
+import { getConversationParamsSchema } from '@/validation/conversations.schema.js';
 
 const app = await createApp(env);
 const testApp = express();
@@ -77,5 +78,31 @@ describe('validation middleware', () => {
 
   it('supports async Zod refinements', async () => {
     await request(testApp).post('/async').send({ value: 'valid' }).expect(204);
+  });
+
+  it('validates and preserves a conversation UUID param', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+
+    expect(getConversationParamsSchema.parse({ id })).toEqual({ id });
+  });
+
+  it('rejects an invalid conversation UUID param before the controller', async () => {
+    const response = await request(app)
+      .get('/api/v1/conversations/not-a-uuid')
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Invalid request data',
+        details: {
+          issues: [{
+            path: ['params', 'id'],
+            message: 'Conversation ID must be a valid UUID',
+          }],
+        },
+      },
+    });
   });
 });

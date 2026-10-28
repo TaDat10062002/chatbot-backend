@@ -3,7 +3,6 @@ import { AppError } from "@/shared/errors/app-error.js";
 import { ERROR_CODES } from "@/shared/errors/error-codes.js";
 import { Cursor } from "@/types/conversations.js";
 import { decodeCursor, encodeCursor } from "@/utils/cursor.js";
-import { string } from "zod";
 
 export const conversationService = {
   async findAll(limit: number, cursor?: string, search?: string) {
@@ -40,5 +39,18 @@ export const conversationService = {
         : null;
 
     return { hasMore, data, nextCursor };
+  },
+
+  async findById(id: string) {
+    const conversation = await conversationRepository.findById(id);
+
+    if (!conversation) {
+      throw new AppError("Conversation not found", {
+        statusCode: 404,
+        code: ERROR_CODES.NOT_FOUND,
+      });
+    }
+
+    return conversation;
   },
 };
