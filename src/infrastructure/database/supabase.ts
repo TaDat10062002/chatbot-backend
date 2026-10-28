@@ -1,5 +1,5 @@
 import { createAdminClient } from '@supabase/server/core';
-import { env } from '../../config/env.js';
+import { env } from '@/config/env.js';
 
 // Server-only admin client. Never sign in users on this shared client.
 export const supabase = createAdminClient({

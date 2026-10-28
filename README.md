@@ -28,11 +28,13 @@ SUPABASE_SECRET_KEY=sb_secret_your_key
 # Tùy chọn: chuẩn bị cho auth, chưa dùng để xác thực request
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 SUPABASE_JWKS_URL=https://your-project.supabase.co/auth/v1/.well-known/jwks.json
+# Chỉ dùng bởi Prisma CLI để introspect schema; lấy Session pooler URI ở Dashboard > Connect
+DATABASE_URL=postgresql://postgres.your-project-ref:your-db-password@your-pooler-host:5432/postgres
 LOG_LEVEL=info
 LOG_DIR=logs
 ```
 
-Lấy project URL và key từ Supabase Dashboard. Dự án không còn dùng `DATABASE_URL`, mật khẩu PostgreSQL hoặc package `pg`.
+Lấy project URL và key từ Supabase Dashboard. Runtime không dùng `DATABASE_URL`, mật khẩu PostgreSQL hoặc package `pg`; `DATABASE_URL` chỉ phục vụ Prisma CLI khi kéo schema/type và không được đọc bởi ứng dụng Express.
 
 `secret` chỉ được dùng ở backend, không đưa vào frontend, Swagger hoặc log. Key này bỏ qua RLS; khi bổ sung nghiệp vụ có user, backend phải tự kiểm tra quyền truy cập dữ liệu. [Tài liệu API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 
@@ -56,6 +58,7 @@ Server validate env, cấu hình logger, khởi tạo Supabase client rồi mở
 | `SUPABASE_SECRET_KEY` | Bắt buộc | Key backend dạng `sb_secret_...`, không dùng giá trị bị che |
 | `SUPABASE_PUBLISHABLE_KEY` | Tùy chọn | Key dạng `sb_publishable_...`, chuẩn bị cho auth |
 | `SUPABASE_JWKS_URL` | Tùy chọn | URL HTTPS của JWKS, chuẩn bị cho auth |
+| `DATABASE_URL` | Bắt buộc khi chạy Prisma CLI | PostgreSQL Session pooler URI lấy từ Supabase Dashboard; không dùng Supabase API key |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` hoặc `debug` |
 | `LOG_DIR` | `logs` | Thư mục log xoay vòng dùng trong development |
 | `CORS_ORIGIN` | Bắt buộc | Một origin HTTP(S) đầy đủ, không có path/trailing slash, hoặc `*` |
@@ -68,9 +71,23 @@ Server validate env, cấu hình logger, khởi tạo Supabase client rồi mở
 | --- | --- |
 | `npm run dev` | Chạy `src/app.ts` bằng `tsx watch` |
 | `npm run typecheck` | Kiểm tra strict types của source và tests |
-| `npm run build` | Biên dịch `src/` sang `dist/` |
+| `npm run build` | Biên dịch `src/` sang `dist/` và chuyển path alias thành import tương đối chạy được bằng Node |
 | `npm start` | Chạy `dist/app.js`; phải build trước |
+| `npm run db:pull` | Introspect schema `public` từ Supabase rồi sinh Prisma model types |
+| `npm run db:generate` | Sinh lại Prisma model types từ `prisma/schema.prisma` hiện có, không kết nối database |
 | `npm test` | Build và chạy Vitest/Supertest |
+
+## Kéo database types từ Supabase bằng Prisma
+
+Prisma ở dự án này là công cụ development để introspect schema và sinh type; repository/runtime vẫn truy cập dữ liệu bằng Supabase SDK. Không chạy `prisma migrate`, `prisma db push` hoặc dùng Prisma Client để thay đổi Supabase trong luồng này.
+
+Trong Supabase Dashboard, chọn **Connect → Session pooler**, sao chép URI cổng `5432`, thay password database và percent-encode các ký tự đặc biệt trong password. Đặt URI hoàn chỉnh vào `DATABASE_URL` trong `.env`, sau đó chạy:
+
+```sh
+npm.cmd run db:pull
+```
+
+Lệnh này chạy `prisma db pull` để cập nhật [prisma/schema.prisma](prisma/schema.prisma), rồi `prisma generate` để sinh type vào `src/generated/prisma/`. Thư mục generated được Git ignore; khi database schema thay đổi, chạy lại cùng lệnh. Nếu chỉ sửa generator/schema cục bộ mà không cần kết nối Supabase, chạy `npm.cmd run db:generate`.
 
 Production cần đặt `NODE_ENV=production` trong môi trường chạy, sau đó:
 
@@ -78,6 +95,10 @@ Production cần đặt `NODE_ENV=production` trong môi trường chạy, sau �
 npm run build
 npm start
 ```
+
+## Path alias
+
+Code trong `src/` và tests dùng alias `@/*` trỏ tới `src/*`, ví dụ `@/config/env.js`. Alias được khai báo trong `tsconfig.json`; Vitest ánh xạ cùng alias trong `vitest.config.ts`. `npm run build` chạy `tsc-alias` sau TypeScript để đổi alias trong `dist/` thành import tương đối, nên `npm start` vẫn chạy trực tiếp bằng Node ESM và không cần runtime loader.
 
 Kiểm tra khi server đã chạy:
 

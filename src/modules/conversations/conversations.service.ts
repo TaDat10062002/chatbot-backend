@@ -1,11 +1,12 @@
-import { AppError } from "../../shared/errors/app-error.js";
-import { ERROR_CODES } from "../../shared/errors/error-codes.js";
-import { Cursor } from "../../types/conversations.js";
-import { decodeCursor, encodeCursor } from "../../utils/cursor.js";
-import { conversationRepository } from "./conversations.repository.js";
+import { conversationRepository } from "@/modules/conversations/conversations.repository.js";
+import { AppError } from "@/shared/errors/app-error.js";
+import { ERROR_CODES } from "@/shared/errors/error-codes.js";
+import { Cursor } from "@/types/conversations.js";
+import { decodeCursor, encodeCursor } from "@/utils/cursor.js";
+import { string } from "zod";
 
 export const conversationService = {
-  async findAll(limit: number, cursor?: string) {
+  async findAll(limit: number, cursor?: string, search?: string) {
     let decodedCursor: Cursor | null = null;
 
     if (cursor) {
@@ -23,6 +24,7 @@ export const conversationService = {
     const conversations = await conversationRepository.findAll(
       limit,
       decodedCursor,
+      search,
     );
 
     const hasMore = conversations.length > limit;

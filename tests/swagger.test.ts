@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 async function loadApp(mode: 'development' | 'test' | 'production'): Promise<Express> {
   vi.resetModules();
   vi.stubEnv('NODE_ENV', mode);
-  const { env } = await import('../src/config/env.js');
-  const { createApp } = await import('../src/app.js');
+  const { env } = await import('@/config/env.js');
+  const { createApp } = await import('@/app.js');
   return createApp(env);
 }
 

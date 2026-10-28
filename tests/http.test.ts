@@ -2,11 +2,11 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createApp } from '../src/app.js';
-import { env } from '../src/config/env.js';
-import { ERROR_CODES } from '../src/shared/errors/error-codes.js';
-import { requestIdMiddleware } from '../src/shared/middleware/request-id.middleware.js';
-import { validate } from '../src/shared/middleware/validate.middleware.js';
+import { createApp } from '@/app.js';
+import { env } from '@/config/env.js';
+import { ERROR_CODES } from '@/shared/errors/error-codes.js';
+import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.js';
+import { validate } from '@/shared/middleware/validate.middleware.js';
 
 const app = await createApp(env);
 const testApp = express();

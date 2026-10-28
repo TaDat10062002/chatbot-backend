@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import type { Env } from '../../config/env.js';
+import type { Env } from '@/config/env.js';
 
 type LoggerConfig = Pick<Env, 'NODE_ENV' | 'LOG_LEVEL' | 'LOG_DIR'>;
 

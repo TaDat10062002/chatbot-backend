@@ -1,13 +1,17 @@
-import { supabase } from "../../infrastructure/database/supabase.js";
-import { Cursor } from "../../types/conversations.js";
+import { supabase } from "@/infrastructure/database/supabase.js";
+import { Cursor } from "@/types/conversations.js";
 
-async function findAll(limit: number, cursor?: Cursor | null) {
+async function findAll(limit: number, cursor?: Cursor | null, search?: string) {
   let query = supabase
     .from("conversations")
     .select("*")
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(limit + 1);
+
+  if (search?.trim()) {
+    query = query.ilike("title", `%${search}%`);
+  }
 
   // tránh mất record khi updated_at timestampz trùng
   if (cursor) {

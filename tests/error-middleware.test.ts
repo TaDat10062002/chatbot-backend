@@ -2,13 +2,13 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { logger } from '../src/infrastructure/logger/logger.js';
-import { AppError } from '../src/shared/errors/app-error.js';
-import { ERROR_CODES } from '../src/shared/errors/error-codes.js';
-import { errorMiddleware } from '../src/shared/middleware/error.middleware.js';
-import { notFoundMiddleware } from '../src/shared/middleware/not-found.middleware.js';
-import { requestIdMiddleware } from '../src/shared/middleware/request-id.middleware.js';
-import { validate } from '../src/shared/middleware/validate.middleware.js';
+import { logger } from '@/infrastructure/logger/logger.js';
+import { AppError } from '@/shared/errors/app-error.js';
+import { ERROR_CODES } from '@/shared/errors/error-codes.js';
+import { errorMiddleware } from '@/shared/middleware/error-middleware.js';
+import { notFoundMiddleware } from '@/shared/middleware/not-found.middleware.js';
+import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.js';
+import { validate } from '@/shared/middleware/validate.middleware.js';
 
 function createErrorTestApp() {
   const app = express();

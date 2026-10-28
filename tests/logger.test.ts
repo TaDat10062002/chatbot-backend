@@ -8,7 +8,7 @@ import {
   databaseErrorMetadata,
   errorMetadata,
   logger,
-} from '../src/infrastructure/logger/logger.js';
+} from '@/infrastructure/logger/logger.js';
 
 describe('logger', () => {
   it('uses console-only production logging without creating the log directory', async () => {

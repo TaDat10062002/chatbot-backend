@@ -1,6 +1,6 @@
 # Tổng quan dự án Chatbot Backend
 
-> Cập nhật: **27/10/2026**.
+> Cập nhật: **28/10/2026**.
 > Mục đích: cung cấp context tổng thể cho developer/chatbot ở các phiên làm việc sau.
 > Trạng thái: backend foundation theo plan và các yêu cầu điều chỉnh; chưa có nghiệp vụ chatbot.
 
@@ -18,7 +18,9 @@ Theo yêu cầu đơn giản hóa hiện tại, `src/app.ts` là entry point duy
 
 Theo yêu cầu mới nhất, logger đã được triển khai bằng Winston và nối vào error pipeline. Pipeline chuẩn hóa JSON error response, phân loại lỗi client/Zod/AppError/PostgREST/system và trả JSON 404; chỉ lỗi 5xx được ghi error. PostgREST log giữ `dbCode` và `dbMessage` đã giới hạn/redact để điều tra nhưng không ghi `details`, `hint`, request body hoặc secret.
 
-Theo yêu cầu mới nhất, truy cập dữ liệu đã chuyển từ `pg` sang `@supabase/supabase-js` dùng `secret` key. Đã bỏ PostgreSQL pool, `connectDatabase()`, `DATABASE_URL`, `pg` và `@types/pg`. Các nội dung direct SQL/pg trong plan gốc là lịch sử; implementation hiện tại dùng Supabase Data API qua SDK.
+Theo yêu cầu mới nhất, truy cập dữ liệu đã chuyển từ `pg` sang `@supabase/supabase-js` dùng `secret` key. Đã bỏ PostgreSQL pool, `connectDatabase()`, `DATABASE_URL` khỏi runtime config, `pg` và `@types/pg`. Các nội dung direct SQL/pg trong plan gốc là lịch sử; implementation hiện tại dùng Supabase Data API qua SDK.
+
+Yêu cầu bổ sung ngày 28/10/2026: thiết lập Prisma để introspect schema thật từ Supabase và sinh model types. Prisma chỉ là development tooling: `DATABASE_URL` chỉ được `prisma.config.ts` đọc khi chạy CLI; runtime/repository vẫn dùng Supabase SDK và không khởi tạo Prisma Client. Không dùng Prisma Migrate hay `db push` trong workflow này.
 
 Phạm vi đã triển khai:
 
@@ -34,18 +36,19 @@ Phạm vi đã triển khai:
 - Tests hạ tầng và tài liệu vận hành.
 - Thư mục `src/services/` dành cho tích hợp bên thứ ba theo yêu cầu bổ sung.
 - Swagger UI và OpenAPI spec cho API hiện tại, chỉ phục vụ ở development.
+- Prisma CLI introspection cho schema `public`, với type được sinh cục bộ vào `src/generated/prisma/`.
 
-Không có auth, JWT, RLS implementation, conversations, messages, chatbot, AI SDK, streaming, queue, Redis, WebSocket, ORM, Docker, GraphQL hoặc database schema/migrations. `src/services/` hiện chỉ có README; chưa tạo service/repository/provider cho các tính năng tương lai.
+Không có auth, JWT, RLS implementation, chatbot, AI SDK, streaming, queue, Redis, WebSocket, Prisma runtime ORM, Docker, GraphQL hoặc database migrations do ứng dụng quản lý. `src/services/` hiện chỉ có README; chưa tạo service/repository/provider cho các tính năng tương lai.
 
 ## 2. Stack và cách tổ chức
 
 Kiến trúc: **Modular Monolith + Feature-based Modules + Layered Architecture nhẹ**.
 
-Runtime dependencies: `express`, `@supabase/server`, `@supabase/supabase-js`, `zod`, `winston`, `winston-daily-rotate-file`, `dotenv`, `helmet`, `cors`.
+Runtime dependencies: `express`, `@supabase/server`, `@supabase/supabase-js`, `@prisma/client`, `zod`, `winston`, `winston-daily-rotate-file`, `dotenv`, `helmet`, `cors`. `@prisma/client` hỗ trợ code/type generator nhưng chưa được import hoặc khởi tạo trong runtime.
 
-Development dependencies: `typescript`, `tsx`, `@types/node`, `@types/express`, `@types/cors`, `vitest`, `supertest`, `@types/supertest`, `swagger-ui-express`, `@types/swagger-ui-express`. Supabase SDK có sẵn TypeScript types. Swagger nằm trong devDependencies vì chỉ được import khi chạy development. Phiên bản chính xác nằm trong `package-lock.json`; dùng `npm ci` để tái lập.
+Development dependencies: `typescript`, `tsx`, `tsc-alias`, `prisma`, `@types/node`, `@types/express`, `@types/cors`, `vitest`, `supertest`, `@types/supertest`, `swagger-ui-express`, `@types/swagger-ui-express`. Supabase SDK có sẵn TypeScript types. Swagger nằm trong devDependencies vì chỉ được import khi chạy development. Prisma được pin cùng major/version với `@prisma/client`; phiên bản chính xác nằm trong `package-lock.json`. Dùng `npm ci` để tái lập.
 
-Node.js tối thiểu khai báo trong package: `22.12.0`; máy thực hiện kiểm chứng dùng `24.18.0`. Module system là ESM (`"type": "module"`), TypeScript dùng `NodeNext`, target `ES2022`. Import tương đối trong source TypeScript dùng đuôi `.js` để file build chạy trực tiếp bằng Node.
+Node.js tối thiểu khai báo trong package: `22.12.0`; máy thực hiện kiểm chứng dùng `24.18.0`. Module system là ESM (`"type": "module"`), TypeScript dùng `NodeNext`, target `ES2022`. Import nội bộ trong source và tests dùng alias `@/*` trỏ tới `src/*` và vẫn giữ đuôi `.js` theo quy ước Node ESM. `tsx` xử lý alias khi development, Vitest có ánh xạ tương ứng, còn `npm run build` chạy `tsc-alias` sau `tsc` để chuyển alias trong `dist/` thành import tương đối mà Node chạy trực tiếp được.
 
 Các lớp nghiệp vụ sau này đi theo một chiều:
 
@@ -101,6 +104,7 @@ backend/
 │   │   └── index.ts
 │   ├── services/
 │   │   └── README.md
+│   ├── generated/prisma/       # Sinh bởi Prisma CLI, không commit
 │   └── modules/
 │       └── health/
 │           ├── health.controller.ts
@@ -115,6 +119,9 @@ backend/
 ├── .env                      # Local, không commit; chứa cấu hình và key Supabase
 ├── .env.example
 ├── .gitignore
+├── prisma/
+│   └── schema.prisma
+├── prisma.config.ts
 ├── package.json
 ├── package-lock.json
 ├── tsconfig.json
@@ -127,7 +134,7 @@ backend/
 └── PROJECT_CONTEXT.md
 ```
 
-`node_modules/`, `dist/`, `.npm-cache/` và runtime logs là dữ liệu sinh ra, được ignore. Thư mục lúc bắt đầu hoàn toàn trống và chưa là Git repository; phiên triển khai này không khởi tạo Git/commit.
+`node_modules/`, `dist/`, `.npm-cache/`, `src/generated/prisma/` và runtime logs là dữ liệu sinh ra, được ignore. Thư mục lúc bắt đầu hoàn toàn trống và chưa là Git repository; phiên triển khai này không khởi tạo Git/commit.
 
 ## 4. Bản đồ trách nhiệm các file
 
@@ -135,6 +142,8 @@ backend/
 | --- | --- |
 | `src/config/env.ts` | Load `.env` bằng dotenv; export `envSchema`, type `Env`, `env` đã validate. Env sai làm import thất bại, chỉ báo tên biến sai. |
 | `src/app.ts` | Export `createApp(env)` để lắp middleware/routes và Swagger trong development. Khi chạy trực tiếp: validate env, cấu hình logger, import Supabase client và gọi `app.listen()`. |
+| `prisma.config.ts` | Load `.env` cho Prisma CLI, trỏ tới schema và lấy PostgreSQL URI từ `DATABASE_URL`; không được app runtime import. |
+| `prisma/schema.prisma` | Datasource PostgreSQL và generator sinh model types vào `src/generated/prisma/`; model được cập nhật bằng introspection, không viết giả. |
 | `infrastructure/database/supabase.ts` | Export singleton `supabase`, khởi tạo từ project URL và secret key; không gửi request khi tạo client. |
 | `infrastructure/logger/logger.ts` | Export singleton `logger`, cấu hình transport theo môi trường, daily rotation và helper tạo metadata lỗi an toàn. |
 | `infrastructure/swagger/openapi.ts` | OpenAPI 3.0.3 document: GET /api/v1/health, request ID và response thành công. |
@@ -262,9 +271,11 @@ npm run build
 npm start
 ```
 
+Để đồng bộ model/type từ schema Supabase thật, đặt Session pooler URI cổng `5432` vào `DATABASE_URL` trong `.env`, rồi chạy `npm.cmd run db:pull`. Lệnh chạy introspection trước và `prisma generate` sau; nó không migrate, push schema hay thay đổi dữ liệu. `npm.cmd run db:generate` chỉ sinh lại type từ schema Prisma hiện có.
+
 `npm test` build trước rồi chạy Vitest. `vitest.config.ts` đặt env riêng cho test, không sử dụng Supabase thật. `tsconfig.test.json` kiểm tra type cả source/test và không phát sinh JS.
 
-`npm run dev` chạy `tsx watch src/app.ts`; `npm start` chạy `node dist/app.js`. Các tests HTTP/Swagger tạo app riêng bằng `createApp(env)`; không có test harness lifecycle hoặc fixture preload server.
+`npm run dev` chạy `tsx watch src/app.ts`; `npm start` chạy `node dist/app.js`. Alias `@/*` được khai báo tại `tsconfig.json`, ánh xạ cho tests tại `vitest.config.ts`, và được `tsc-alias` chuyển đổi sau build. Các tests HTTP/Swagger tạo app riêng bằng `createApp(env)`; không có test harness lifecycle hoặc fixture preload server.
 
 Khi có yêu cầu feature mới, tạo module feature-local; controller, service nghiệp vụ và repository vẫn nằm trong từng module. `src/services/` dành riêng cho các tích hợp bên thứ ba. Business endpoints tương lai dùng `/api/v1`. Repository dùng singleton Supabase client; controller không truy cập dữ liệu trực tiếp. Chỉ bổ sung database types từ schema thật khi đã có schema, không tạo bảng/types giả. Không thêm abstraction, package hoặc technology chỉ vì có thể cần trong tương lai.
 
@@ -275,18 +286,21 @@ Khi thay đổi dự án, cập nhật file này theo implementation thực tế
 Đã chạy đạt:
 
 - `npm run typecheck`: source và test qua strict type checking.
-- `npm run build`: biên dịch thành công.
+- `npm run build`: biên dịch thành công và không còn alias `@/*` trong JavaScript tại `dist/`.
 - `npm test`: **55 tests / 6 files** thành công sau khi triển khai logger.
+- `npm start`: smoke test production trên port tạm thành công; `GET /api/v1/health` trả `{ "status": "ok" }`.
 - HTTP health/JSON 404, trace ID và CORS.
 - Zod validation body/params/query, transformations, async refinement và env fail fast.
 - Error middleware: malformed JSON, payload quá lớn, AppError, PostgREST, generic HTTP 4xx và unexpected system error.
 - Logger: pretty format, env config, console-only production, development file rotation, phân tách application/error, không log 4xx, metadata DB và redaction.
 - Swagger UI/spec/JS/CSS trả thành công trong development; GET/HEAD của UI/spec/assets đều trả 404 trong test và production.
 - Supabase SDK khởi tạo không gọi network; query kiểm thử gửi `apikey` và `Authorization: Bearer ...` từ secret key qua fetch giả lập.
+- Prisma CLI/config dùng phiên bản `7.10.1`; schema/config được validate cục bộ bằng URL giả, không kết nối database.
 
 Giới hạn kiểm chứng:
 
 - **Chưa kiểm chứng với Supabase thật.** `.env` đã điền project URL, publishable key và JWKS URL được người dùng cung cấp. Secret key trong tin nhắn bị che nên cần điền giá trị đầy đủ trực tiếp tại máy. Chưa xác minh key hoặc truy vấn dữ liệu thật.
+- Chưa chạy `npm run db:pull` vì `.env` chưa có PostgreSQL Session pooler URI/database password; vì vậy chưa có model/type thật trong `src/generated/prisma/`.
 - Tests không kết nối database; việc dừng process hiện dùng hành vi mặc định Node, không có cam kết graceful shutdown.
 - Không tạo bảng, chạy migration hoặc thay đổi dữ liệu Supabase.
 

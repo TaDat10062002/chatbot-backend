@@ -1,4 +1,4 @@
-import type { ErrorCode } from './error-codes.js';
+import type { ErrorCode } from '@/shared/errors/error-codes.js';
 
 interface AppErrorOptions {
   statusCode: number;

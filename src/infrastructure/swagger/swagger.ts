@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
-import { openApiDocument } from './openapi.js';
+import { openApiDocument } from '@/infrastructure/swagger/openapi.js';
 
 export const swaggerRoutes = Router();
 

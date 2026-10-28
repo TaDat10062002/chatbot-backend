@@ -4,10 +4,10 @@ import {
   databaseErrorMetadata,
   errorMetadata,
   logger,
-} from '../../infrastructure/logger/logger.js';
-import { isAppError } from '../errors/app-error.js';
-import { ERROR_CODES, type ErrorCode } from '../errors/error-codes.js';
-import { isPostgrestError } from '../errors/is-pg-error.js';
+} from '@/infrastructure/logger/logger.js';
+import { isAppError } from '@/shared/errors/app-error.js';
+import { ERROR_CODES, type ErrorCode } from '@/shared/errors/error-codes.js';
+import { isPostgrestError } from '@/shared/errors/is-pg-error.js';
 
 interface ClientHttpError {
   status?: unknown;

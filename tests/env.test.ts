@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { envSchema } from '../src/config/env.js';
+import { envSchema } from '@/config/env.js';
 
 const valid = {
   SUPABASE_URL: 'https://example.supabase.co',

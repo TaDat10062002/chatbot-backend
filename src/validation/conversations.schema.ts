@@ -2,7 +2,11 @@
 import { z } from "zod";
 
 export const getConversationsQuerySchema = z.object({
-  cursor: z.string().min(1).optional(),
+  cursor: z
+    .base64({ message: "Cursor must be a valid base64" })
+    .min(1, { message: "Cursor is required" })
+    .optional(),
+  search: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

@@ -11,7 +11,7 @@ it('initializes without network I/O and authenticates SDK queries with the secre
   }));
   vi.stubGlobal('fetch', fetchMock);
 
-  const { supabase } = await import('../src/infrastructure/database/supabase.js');
+  const { supabase } = await import('@/infrastructure/database/supabase.js');
   expect(fetchMock).not.toHaveBeenCalled();
 
   // Only the mocked HTTP transport is used; this table is not created or queried remotely.

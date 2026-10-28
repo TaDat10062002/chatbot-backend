@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { conversationController } from "./conversations.controller.js";
-import { validate } from "../../shared/middleware/validate.middleware.js";
-import { getConversationsQuerySchema } from "../../validation/conversations.schema.js";
+import { conversationController } from "@/modules/conversations/conversations.controller.js";
+import { validate } from "@/shared/middleware/validate.middleware.js";
+import { getConversationsQuerySchema } from "@/validation/conversations.schema.js";
 
 export const conversationsRoute = Router();
 
