@@ -97,4 +97,18 @@ export const conversationService = {
 
     return { hasMore, data, nextCursor };
   },
+
+  async deleteConversation(id: string) {
+    const conversation = await conversationRepository.findById(id);
+    if (!conversation) {
+      throw new AppError("Conversation not found", {
+        statusCode: 404,
+        code: ERROR_CODES.NOT_FOUND,
+      });
+    }
+
+    const data = await conversationRepository.deleteConversation(id);
+
+    return data;
+  },
 };

@@ -61,4 +61,17 @@ export const conversationController = {
       requestId: req.requestId,
     });
   },
+
+  async deleteConversation(req: Request, res: Response) {
+    const { id } = req.validated?.params as IdParams;
+
+    const data = await conversationService.deleteConversation(id);
+
+    return res.status(200).json({
+      success: true,
+      id: id,
+      message: "Deleted conversation successfully",
+      requestId: req.requestId,
+    });
+  },
 };

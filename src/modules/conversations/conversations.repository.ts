@@ -74,8 +74,21 @@ async function getConversationMessage(
   return data ?? [];
 }
 
+async function deleteConversation(conversationId: string) {
+  let query = supabase.from("conversations").delete().eq("id", conversationId);
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
 export const conversationRepository = {
   findAll,
   findById,
   getConversationMessage,
+  deleteConversation,
 };

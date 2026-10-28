@@ -33,3 +33,11 @@ conversationsRoute.get(
   }),
   conversationController.getConversationMessage,
 );
+
+conversationsRoute.delete(
+  "/conversation/:id",
+  validate({
+    params: idParamsSchema,
+  }),
+  conversationController.deleteConversation,
+);
