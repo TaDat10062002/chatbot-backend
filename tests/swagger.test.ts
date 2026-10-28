@@ -38,13 +38,30 @@ describe('Swagger development-only documentation', () => {
     const response = await request(app).get('/docs/openapi.json')
       .expect(200).expect('Content-Type', /json/);
     expect(response.body.openapi).toBe('3.0.3');
-    expect(Object.keys(response.body.paths)).toEqual(['/api/v1/health']);
+    expect(Object.keys(response.body.paths)).toEqual([
+      '/api/v1/health',
+      '/api/v1/conversation/{id}/messages',
+    ]);
     expect(response.body.servers).toEqual([{ url: '/', description: 'Current server' }]);
     const health = await request(app).get('/api/v1/health').expect(200);
     expect(response.body.paths['/api/v1/health'].get.responses['200'].content['application/json'].example)
       .toEqual(health.body);
     expect(response.body.paths['/api/v1/health'].get.responses['500'])
       .toEqual({ $ref: '#/components/responses/InternalServerError' });
+    const messageParameters = response.body
+      .paths['/api/v1/conversation/{id}/messages'].get.parameters;
+    expect(messageParameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        name: 'limit',
+        in: 'query',
+        schema: expect.objectContaining({ default: 20, minimum: 1, maximum: 100 }),
+      }),
+      expect.objectContaining({
+        name: 'before',
+        in: 'query',
+        schema: { type: 'string', format: 'date-time' },
+      }),
+    ]));
     expect(response.body.components.schemas.ErrorResponse.required)
       .toEqual(['success', 'error', 'requestId']);
     expect(response.text).not.toContain('SUPABASE_SECRET_KEY');

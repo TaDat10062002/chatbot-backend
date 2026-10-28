@@ -7,7 +7,10 @@ import { env } from '@/config/env.js';
 import { ERROR_CODES } from '@/shared/errors/error-codes.js';
 import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.js';
 import { validate } from '@/shared/middleware/validate.middleware.js';
-import { getConversationParamsSchema } from '@/validation/conversations.schema.js';
+import {
+  idParamsSchema,
+  messagesQuerySchema,
+} from '@/validation/conversations.schema.js';
 
 const app = await createApp(env);
 const testApp = express();
@@ -83,7 +86,32 @@ describe('validation middleware', () => {
   it('validates and preserves a conversation UUID param', () => {
     const id = '550e8400-e29b-41d4-a716-446655440000';
 
-    expect(getConversationParamsSchema.parse({ id })).toEqual({ id });
+    expect(idParamsSchema.parse({ id })).toEqual({ id });
+  });
+
+  it('parses message pagination query', () => {
+    expect(messagesQuerySchema.parse({
+      limit: '25',
+      before: '2026-10-28T10:30:00+07:00',
+    })).toEqual({
+      limit: 25,
+      before: '2026-10-28T10:30:00+07:00',
+    });
+  });
+
+  it('rejects an invalid message pagination query before the controller', async () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const response = await request(app)
+      .get(`/api/v1/conversation/${id}/messages?limit=0&before=invalid`)
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Invalid request data',
+      },
+    });
   });
 
   it('rejects an invalid conversation UUID param before the controller', async () => {

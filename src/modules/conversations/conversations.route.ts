@@ -2,8 +2,9 @@ import { Router } from "express";
 import { conversationController } from "@/modules/conversations/conversations.controller.js";
 import { validate } from "@/shared/middleware/validate.middleware.js";
 import {
-  getConversationParamsSchema,
-  getConversationsQuerySchema,
+  idParamsSchema,
+  listQuerySchema,
+  messagesQuerySchema,
 } from "@/validation/conversations.schema.js";
 
 export const conversationsRoute = Router();
@@ -11,7 +12,7 @@ export const conversationsRoute = Router();
 conversationsRoute.get(
   "/conversations",
   validate({
-    query: getConversationsQuerySchema,
+    query: listQuerySchema,
   }),
   conversationController.findAll,
 );
@@ -19,7 +20,16 @@ conversationsRoute.get(
 conversationsRoute.get(
   "/conversation/:id",
   validate({
-    params: getConversationParamsSchema,
+    params: idParamsSchema,
   }),
   conversationController.findById,
+);
+
+conversationsRoute.get(
+  "/conversation/:id/messages",
+  validate({
+    params: idParamsSchema,
+    query: messagesQuerySchema,
+  }),
+  conversationController.getConversationMessage,
 );

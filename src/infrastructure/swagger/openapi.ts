@@ -6,7 +6,10 @@ export const openApiDocument = {
     description: 'Backend foundation. API documentation is available only in development.',
   },
   servers: [{ url: '/', description: 'Current server' }],
-  tags: [{ name: 'Health', description: 'Application liveness' }],
+  tags: [
+    { name: 'Health', description: 'Application liveness' },
+    { name: 'Conversations', description: 'Conversation resources' },
+  ],
   paths: {
     '/api/v1/health': {
       get: {
@@ -38,6 +41,46 @@ export const openApiDocument = {
               },
             },
           },
+          '500': { $ref: '#/components/responses/InternalServerError' },
+        },
+      },
+    },
+    '/api/v1/conversation/{id}/messages': {
+      get: {
+        tags: ['Conversations'],
+        summary: 'List conversation messages',
+        operationId: 'getConversationMessages',
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Conversation ID.',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Maximum number of messages to return.',
+            schema: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 100,
+              default: 20,
+            },
+          },
+          {
+            name: 'before',
+            in: 'query',
+            required: false,
+            description: 'Return messages created before this timestamp.',
+            schema: { type: 'string', format: 'date-time' },
+          },
+        ],
+        responses: {
+          '200': { description: 'Conversation messages returned successfully.' },
+          '400': { description: 'Invalid path or query parameters.' },
           '500': { $ref: '#/components/responses/InternalServerError' },
         },
       },
