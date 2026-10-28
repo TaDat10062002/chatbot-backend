@@ -1,12 +1,22 @@
 import { supabase } from "../../infrastructure/database/supabase.js";
-import { AppError } from "../../shared/errors/app-error.js";
-import { ERROR_CODES } from "../../shared/errors/error-codes.js";
+import { Cursor } from "../../types/conversations.js";
 
-async function findAll() {
-  const { data, error } = await supabase
+async function findAll(limit: number, cursor?: Cursor | null) {
+  let query = supabase
     .from("conversations")
     .select("*")
-    .order("created_ata", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit + 1);
+
+  // tránh mất record khi updated_at timestampz trùng
+  if (cursor) {
+    query.or(
+      `updated_at.lt.${cursor.updated_at},and(updated_at.eq.${cursor.updated_at},id.lt.${cursor.id})`,
+    );
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     throw error;

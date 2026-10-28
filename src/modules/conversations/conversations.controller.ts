@@ -1,12 +1,26 @@
 import { Request, Response } from "express";
 import { conversationService } from "./conversations.service.js";
+import type { FindConversationsQuery } from "../../validation/conversations.schema.js";
 
-export const conversationController =  {
+export const conversationController = {
+  async findAll(req: Request, res: Response) {
+    const { limit, cursor } = req.validated?.query as FindConversationsQuery;
 
-    async findAll(req: Request, res: Response){
+    const { hasMore, data, nextCursor } = await conversationService.findAll(
+      limit,
+      cursor,
+    );
 
-        const conversations = await conversationService.findAll();
-
-        
-    }
-}
+    res.status(200).json({
+      success: true,
+      data: data,
+      pagination: {
+        limit: limit,
+        nextCursor: nextCursor,
+        hasMore: hasMore,
+      },
+      message: "Get conversations successfully",
+      requestId: req.requestId,
+    });
+  },
+};
