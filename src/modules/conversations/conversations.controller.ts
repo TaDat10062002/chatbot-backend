@@ -3,7 +3,6 @@ import { conversationService } from "@/modules/conversations/conversations.servi
 import type {
   IdParams,
   ListQuery,
-  MessagesQuery,
   createConversation,
 } from "@/validation/conversations.schema.js";
 
@@ -39,26 +38,6 @@ export const conversationController = {
       success: true,
       data: data,
       message: "Get conversation successfully",
-      requestId: req.requestId,
-    });
-  },
-
-  async getConversationMessage(req: Request, res: Response) {
-    const { limit, cursor } = req.validated?.query as MessagesQuery;
-    const { id } = req.validated?.params as IdParams;
-
-    const { hasMore, data, nextCursor } =
-      await conversationService.getConversationMessage(id, limit, cursor);
-
-    return res.status(200).json({
-      success: true,
-      data: data,
-      message: "Get list of messages successfully",
-      pagination: {
-        limit: limit,
-        hasMore: hasMore,
-        nextCursor: nextCursor,
-      },
       requestId: req.requestId,
     });
   },

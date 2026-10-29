@@ -9,8 +9,8 @@ import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.j
 import { validate } from '@/shared/middleware/validate.middleware.js';
 import {
   idParamsSchema,
-  messagesQuerySchema,
 } from '@/validation/conversations.schema.js';
+import { messagesQuerySchema } from '@/validation/message.schema.js';
 
 const app = await createApp(env);
 const testApp = express();
@@ -90,19 +90,24 @@ describe('validation middleware', () => {
   });
 
   it('parses message pagination query', () => {
+    const cursor = Buffer.from(JSON.stringify({
+      created_at: '2026-10-28T10:30:00+07:00',
+      id: '550e8400-e29b-41d4-a716-446655440000',
+    })).toString('base64');
+
     expect(messagesQuerySchema.parse({
       limit: '25',
-      before: '2026-10-28T10:30:00+07:00',
+      cursor,
     })).toEqual({
       limit: 25,
-      before: '2026-10-28T10:30:00+07:00',
+      cursor,
     });
   });
 
   it('rejects an invalid message pagination query before the controller', async () => {
     const id = '550e8400-e29b-41d4-a716-446655440000';
     const response = await request(app)
-      .get(`/api/v1/conversation/${id}/messages?limit=0&before=invalid`)
+      .get(`/api/v1/conversation/${id}/messages?limit=0&cursor=invalid`)
       .expect(400);
 
     expect(response.body).toMatchObject({
@@ -116,7 +121,7 @@ describe('validation middleware', () => {
 
   it('rejects an invalid conversation UUID param before the controller', async () => {
     const response = await request(app)
-      .get('/api/v1/conversations/not-a-uuid')
+      .get('/api/v1/conversation/not-a-uuid')
       .expect(400);
 
     expect(response.body).toMatchObject({

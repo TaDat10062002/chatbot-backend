@@ -9,6 +9,7 @@ export const openApiDocument = {
   tags: [
     { name: 'Health', description: 'Application liveness' },
     { name: 'Conversations', description: 'Conversation resources' },
+    { name: 'Messages', description: 'Message resources' },
   ],
   paths: {
     '/api/v1/health': {
@@ -47,7 +48,7 @@ export const openApiDocument = {
     },
     '/api/v1/conversation/{id}/messages': {
       get: {
-        tags: ['Conversations'],
+        tags: ['Messages'],
         summary: 'List conversation messages',
         operationId: 'getConversationMessages',
         parameters: [

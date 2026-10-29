@@ -5,7 +5,6 @@ import {
   createConversationSchema,
   idParamsSchema,
   listQuerySchema,
-  messagesQuerySchema,
 } from "@/validation/conversations.schema.js";
 
 export const conversationRoutes = Router();
@@ -24,15 +23,6 @@ conversationRoutes.get(
     params: idParamsSchema,
   }),
   conversationController.findById,
-);
-
-conversationRoutes.get(
-  "/conversation/:id/messages",
-  validate({
-    params: idParamsSchema,
-    query: messagesQuerySchema,
-  }),
-  conversationController.getConversationMessage,
 );
 
 conversationRoutes.delete(

@@ -62,41 +62,62 @@ Không dùng Clean Architecture đầy đủ khi dự án chưa đủ lớn. Ope
 ```text
 src/
 ├── app.ts
-├── server.ts
+├── database.types.ts
 ├── config/
 │   └── env.ts
 ├── infrastructure/
 │   ├── database/
-│   │   └── postgres.ts
-│   └── logger/
-│       └── logger.ts
-├── shared/
-│   ├── errors/
-│   │   ├── app-error.ts
-│   │   └── error-codes.ts
-│   ├── middleware/
-│   │   ├── error-handler.middleware.ts
-│   │   ├── not-found.middleware.ts
-│   │   ├── request-id.middleware.ts
-│   │   └── validate.middleware.ts
-│   └── types/
-│       └── express.d.ts
+│   │   └── supabase.ts
+│   ├── logger/
+│   │   └── logger.ts
+│   └── swagger/
+│       ├── openapi.ts
+│       └── swagger.ts
+├── modules/
+│   ├── conversations/
+│   │   ├── conversations.controller.ts
+│   │   ├── conversations.repository.ts
+│   │   ├── conversations.route.ts
+│   │   └── conversations.service.ts
+│   ├── health/
+│   │   ├── health.controller.ts
+│   │   └── health.routes.ts
+│   └── messages/
+│       ├── message.controller.ts
+│       ├── message.repository.ts
+│       ├── message.service.ts
+│       └── messages.route.ts
 ├── routes/
 │   └── index.ts
 ├── services/
 │   ├── README.md
 │   └── openai.service.ts
-└── modules/
-    └── health/
-        ├── health.controller.ts
-        └── health.routes.ts
+├── shared/
+│   ├── errors/
+│   │   ├── app-error.ts
+│   │   ├── error-codes.ts
+│   │   └── is-pg-error.ts
+│   ├── middleware/
+│   │   ├── error-middleware.ts
+│   │   ├── not-found.middleware.ts
+│   │   ├── request-id.middleware.ts
+│   │   └── validate.middleware.ts
+│   └── types/
+│       └── express.d.ts
+├── types/
+│   └── conversations.ts
+├── utils/
+│   └── cursor.ts
+└── validation/
+    ├── conversations.schema.ts
+    └── message.schema.ts
 
 tests/
 logs/
 └── .gitkeep
 ```
 
-Mỗi business feature tự quản lý các file `route`, `controller`, `service`, `repository`, `schema` và `types` trong `src/modules/<feature>/`. Không gom toàn bộ controller/service/repository của nhiều feature vào các thư mục root dùng chung.
+Mỗi business feature tự quản lý các file `route`, `controller`, `service` và `repository` trong `src/modules/<feature>/`; schema hiện được đặt theo feature trong `src/validation/`. Không gom toàn bộ controller/service/repository của nhiều feature vào các thư mục root dùng chung. Module `messages` sở hữu API lấy lịch sử `GET /api/v1/conversation/:id/messages`, bao gồm route, controller, service, repository và schema phân trang; module `conversations` chỉ cung cấp các API thao tác conversation.
 
 Quy ước đặt tên:
 

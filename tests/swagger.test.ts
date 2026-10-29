@@ -50,6 +50,8 @@ describe('Swagger development-only documentation', () => {
       .toEqual({ $ref: '#/components/responses/InternalServerError' });
     const messageParameters = response.body
       .paths['/api/v1/conversation/{id}/messages'].get.parameters;
+    expect(response.body.paths['/api/v1/conversation/{id}/messages'].get.tags)
+      .toEqual(['Messages']);
     expect(messageParameters).toEqual(expect.arrayContaining([
       expect.objectContaining({
         name: 'limit',

@@ -1,8 +1,6 @@
 import { Cursor } from "@/types/conversations.js";
-import {
-  beforeSchema,
-  cursorSchema,
-} from "@/validation/conversations.schema.js";
+import { cursorSchema } from "@/validation/conversations.schema.js";
+import { beforeSchema } from "@/validation/message.schema.js";
 
 export const encodeCursor = (cursor: Cursor): string => {
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64");
