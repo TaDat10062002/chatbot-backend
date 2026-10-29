@@ -69,6 +69,18 @@ export const conversationService = {
     return data;
   },
 
+  async updateConversation(id: string, title: string) {
+    const conversation = await conversationRepository.findById(id);
+    if (!conversation) {
+      throw new AppError("Conversation not found", {
+        statusCode: 404,
+        code: ERROR_CODES.NOT_FOUND,
+      });
+    }
+
+    return conversationRepository.updateConversation(id, title);
+  },
+
   async createConversation(message: string) {
     const title = await openAIService.generateConversationTitle(message);
 

@@ -9,6 +9,7 @@ import { requestIdMiddleware } from '@/shared/middleware/request-id.middleware.j
 import { validate } from '@/shared/middleware/validate.middleware.js';
 import {
   idParamsSchema,
+  updateConversationSchema,
 } from '@/validation/conversations.schema.js';
 import { messagesQuerySchema } from '@/validation/message.schema.js';
 
@@ -89,6 +90,12 @@ describe('validation middleware', () => {
     expect(idParamsSchema.parse({ id })).toEqual({ id });
   });
 
+  it('validates a conversation title update', () => {
+    expect(updateConversationSchema.parse({ title: 'New title' }))
+      .toEqual({ title: 'New title' });
+    expect(() => updateConversationSchema.parse({ title: '' })).toThrow();
+  });
+
   it('parses message pagination query', () => {
     const cursor = Buffer.from(JSON.stringify({
       created_at: '2026-10-28T10:30:00+07:00',
@@ -133,6 +140,28 @@ describe('validation middleware', () => {
           issues: [{
             path: ['params', 'id'],
             message: 'Conversation ID must be a valid UUID',
+          }],
+        },
+      },
+    });
+  });
+
+  it('rejects an invalid conversation title update before the controller', async () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const response = await request(app)
+      .patch(`/api/v1/conversation/${id}`)
+      .send({ title: '' })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Invalid request data',
+        details: {
+          issues: [{
+            path: ['body', 'title'],
+            message: 'Title is required',
           }],
         },
       },

@@ -5,6 +5,7 @@ import {
   createConversationSchema,
   idParamsSchema,
   listQuerySchema,
+  updateConversationSchema,
 } from "@/validation/conversations.schema.js";
 
 export const conversationRoutes = Router();
@@ -31,6 +32,15 @@ conversationRoutes.delete(
     params: idParamsSchema,
   }),
   conversationController.deleteConversation,
+);
+
+conversationRoutes.patch(
+  "/conversation/:id",
+  validate({
+    params: idParamsSchema,
+    body: updateConversationSchema,
+  }),
+  conversationController.updateConversation,
 );
 
 conversationRoutes.post(

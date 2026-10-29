@@ -41,6 +41,7 @@ describe('Swagger development-only documentation', () => {
     expect(Object.keys(response.body.paths)).toEqual([
       '/api/v1/health',
       '/api/v1/conversation/{id}/messages',
+      '/api/v1/conversation/{id}',
     ]);
     expect(response.body.servers).toEqual([{ url: '/', description: 'Current server' }]);
     const health = await request(app).get('/api/v1/health').expect(200);
@@ -64,6 +65,19 @@ describe('Swagger development-only documentation', () => {
         schema: { type: 'string', format: 'date-time' },
       }),
     ]));
+    const updateConversation = response.body.paths['/api/v1/conversation/{id}'].patch;
+    expect(updateConversation.tags).toEqual(['Conversations']);
+    expect(updateConversation.requestBody.content['application/json'].schema)
+      .toMatchObject({
+        required: ['title'],
+        properties: { title: { type: 'string', minLength: 1 } },
+      });
+    expect(updateConversation.responses).toMatchObject({
+      '200': { description: 'Conversation title updated successfully.' },
+      '400': { description: 'Invalid path parameters or request body.' },
+      '404': { description: 'Conversation not found.' },
+      '500': { $ref: '#/components/responses/InternalServerError' },
+    });
     expect(response.body.components.schemas.ErrorResponse.required)
       .toEqual(['success', 'error', 'requestId']);
     expect(response.text).not.toContain('SUPABASE_SECRET_KEY');

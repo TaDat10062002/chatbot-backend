@@ -29,3 +29,9 @@ export const createConversationSchema = z.object({
 });
 
 export type createConversation = z.infer<typeof createConversationSchema>;
+
+export const updateConversationSchema = z.object({
+  title: z.string().min(1, { message: "Title is required" }),
+});
+
+export type UpdateConversation = z.infer<typeof updateConversationSchema>;

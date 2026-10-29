@@ -86,6 +86,41 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/conversation/{id}': {
+      patch: {
+        tags: ['Conversations'],
+        summary: 'Update a conversation title',
+        operationId: 'updateConversation',
+        parameters: [{
+          name: 'id',
+          in: 'path',
+          required: true,
+          description: 'Conversation ID.',
+          schema: { type: 'string', format: 'uuid' },
+        }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['title'],
+                properties: {
+                  title: { type: 'string', minLength: 1 },
+                },
+              },
+              example: { title: 'Updated conversation title' },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Conversation title updated successfully.' },
+          '400': { description: 'Invalid path parameters or request body.' },
+          '404': { description: 'Conversation not found.' },
+          '500': { $ref: '#/components/responses/InternalServerError' },
+        },
+      },
+    },
   },
   components: {
     headers: {

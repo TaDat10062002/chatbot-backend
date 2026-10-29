@@ -3,6 +3,7 @@ import { conversationService } from "@/modules/conversations/conversations.servi
 import type {
   IdParams,
   ListQuery,
+  UpdateConversation,
   createConversation,
 } from "@/validation/conversations.schema.js";
 
@@ -51,6 +52,23 @@ export const conversationController = {
       success: true,
       id: id,
       message: "Deleted conversation successfully",
+      requestId: req.requestId,
+    });
+  },
+
+  async updateConversation(req: Request, res: Response) {
+    const { id } = req.validated?.params as IdParams;
+    const { title } = req.validated?.body as UpdateConversation;
+
+    const data = await conversationService.updateConversation(id, title);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: data.id,
+        title: data.title,
+      },
+      message: "Update conversation successfully",
       requestId: req.requestId,
     });
   },
