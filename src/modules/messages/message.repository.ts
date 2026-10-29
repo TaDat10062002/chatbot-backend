@@ -87,9 +87,28 @@ async function createMessage(
   return data;
 }
 
+async function updateMessage(messageId: string, content: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .update({
+      content,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", messageId)
+    .select("id, conversation_id, role, content, status, created_at, updated_at")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
 export const messageRepository = {
   findConversationById,
   getConversationMessages,
   getRecentMessages,
   createMessage,
+  updateMessage,
 };
