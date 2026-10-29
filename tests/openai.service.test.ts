@@ -1,20 +1,44 @@
-import type OpenAI from 'openai';
-import { describe, expect, it, vi } from 'vitest';
-import { OpenAIService } from '@/services/openai.service.js';
+import type OpenAI from "openai";
+import { describe, expect, it, vi } from "vitest";
+import { OpenAIService } from "@/services/openai.service.js";
 
-describe('OpenAIService', () => {
-  it('uses the configured model and returns the response text', async () => {
-    const create = vi.fn().mockResolvedValue({ output_text: 'Generated text' });
-    const client = { responses: { create } } as unknown as OpenAI;
-    const service = new OpenAIService({
-      OPENAI_API_KEY: 'test-openai-api-key',
-      OPENAI_MODEL: 'configured-model',
-    }, client);
+function createService(create: ReturnType<typeof vi.fn>) {
+  const client = { responses: { create } } as unknown as OpenAI;
+  return new OpenAIService(
+    {
+      OPENAI_API_KEY: "test-openai-api-key",
+      OPENAI_MODEL: "configured-model",
+    },
+    client,
+  );
+}
 
-    await expect(service.generateText('Hello')).resolves.toBe('Generated text');
+describe("OpenAIService", () => {
+  it("generates a conversation title with the configured model", async () => {
+    const create = vi.fn().mockResolvedValue({ output_text: "Generated title" });
+    const service = createService(create);
+
+    await expect(service.generateConversationTitle("Hello")).resolves.toBe(
+      "Generated title",
+    );
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "configured-model", input: "Hello" }),
+    );
+  });
+
+  it("requests a streaming chat response", async () => {
+    const stream = { async *[Symbol.asyncIterator]() {} };
+    const create = vi.fn().mockResolvedValue(stream);
+    const service = createService(create);
+    const messages = [{ role: "user" as const, content: "Hello" }];
+
+    await expect(service.createChatStream(messages, "Developer prompt"))
+      .resolves.toBe(stream);
     expect(create).toHaveBeenCalledWith({
-      model: 'configured-model',
-      input: 'Hello',
+      model: "configured-model",
+      instructions: "Developer prompt",
+      input: messages,
+      stream: true,
     });
   });
 });

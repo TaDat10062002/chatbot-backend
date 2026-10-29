@@ -9,6 +9,7 @@ import { routes } from "@/routes/index.js";
 import { requestIdMiddleware } from "@/shared/middleware/request-id.middleware.js";
 import { errorMiddleware } from "@/shared/middleware/error-middleware.js";
 import { notFoundMiddleware } from "@/shared/middleware/not-found.middleware.js";
+import { chatRoutes } from "@/modules/chat/chat.route.js";
 
 export async function createApp(env: Env): Promise<express.Express> {
   const app = express();
@@ -25,6 +26,7 @@ export async function createApp(env: Env): Promise<express.Express> {
     app.use("/docs", swaggerRoutes);
   }
 
+  app.use("/api", chatRoutes);
   app.use("/api/v1", routes);
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

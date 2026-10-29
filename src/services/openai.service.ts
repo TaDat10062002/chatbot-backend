@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { env, type Env } from "@/config/env.js";
+import type { ChatMessageInput } from "@/validation/chat.schema.js";
 
 export type OpenAIServiceConfig = Pick<Env, "OPENAI_API_KEY" | "OPENAI_MODEL">;
 
@@ -29,6 +30,18 @@ export class OpenAIService {
     });
 
     return response.output_text;
+  }
+
+  public createChatStream(
+    messages: ChatMessageInput[],
+    developerPrompt: string,
+  ) {
+    return this.client.responses.create({
+      model: this.config.OPENAI_MODEL,
+      instructions: developerPrompt,
+      input: messages,
+      stream: true,
+    });
   }
 }
 

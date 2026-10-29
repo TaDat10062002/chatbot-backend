@@ -323,3 +323,31 @@ Luôn tuân thủ:
 - Không tự thêm Redis, Docker, ORM, JWT/Auth, AI provider khác, Socket.IO/WebSocket, queue, Kafka/RabbitMQ, Swagger, GraphQL hoặc microservice.
 - Không tạo kiến trúc cho nhu cầu chưa tồn tại.
 - Nếu code hiện tại hoặc yêu cầu conflict với tài liệu này, phải báo rõ và dừng trước khi thay đổi.
+
+## 13. Ngoại lệ chat API đã được duyệt
+
+Phần này ghi nhận yêu cầu chat mới và ưu tiên hơn các mô tả phạm vi cũ phía trên có nội dung "chưa triển khai chatbot/streaming".
+
+- Chỉ cung cấp `POST /api/chat`; endpoint này trả SSE với các event `delta`, `done` và `error`.
+- Endpoint nhận `{ conversationId, message: { role: "user", content } }`.
+- Backend lấy tối đa 5 message gần nhất của conversation từ `messageRepository`, sắp xếp lại theo thời gian tăng dần và ghép message user mới để tạo context gửi OpenAI.
+- Developer prompt được hardcode trong module backend theo prompt hiện tại của frontend.
+- Module chat kiểm tra conversation, gọi `OpenAIService` và lưu user/assistant message qua Supabase repository.
+- Không triển khai stop, continue, retry AI, auth/RLS hoặc upload trong phạm vi này.
+
+```text
+src/
+├── modules/
+│   └── chat/
+│       ├── chat-prompt.ts
+│       ├── chat.controller.ts
+│       ├── chat.route.ts
+│       └── chat.service.ts
+└── validation/
+    └── chat.schema.ts
+```
+
+Module `chat` không có repository riêng. `chat.service.ts` phối hợp
+`conversationRepository` cho query bảng `conversations` và
+`messageRepository` cho query bảng `messages`. Mỗi Supabase SDK query phải nằm
+trong repository sở hữu bảng tương ứng.

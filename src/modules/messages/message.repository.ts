@@ -1,5 +1,6 @@
 import { supabase } from "@/infrastructure/database/supabase.js";
 import type { Cursor } from "@/types/conversations.js";
+import type { Enums } from "@/database.types.js";
 
 async function findConversationById(id: string) {
   const query = supabase
@@ -46,17 +47,49 @@ async function getConversationMessages(
   return data ?? [];
 }
 
-async function createMessage(message: string) {
-  let query = supabase.from("messages").insert({ 
-    role: "user",
-    content: message,
-    
+async function getRecentMessages(conversationId: string, limit: number) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, role, content, created_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
 
-});
+  if (error) {
+    throw error;
+  }
+
+  return data ?? [];
+}
+
+async function createMessage(
+  conversationId: string,
+  role: Enums<"role">,
+  content: string,
+) {
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      role,
+      content,
+      status: "completed",
+      updated_at: new Date().toISOString(),
+    })
+    .select("id, conversation_id, role, content, status, created_at")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
 }
 
 export const messageRepository = {
   findConversationById,
   getConversationMessages,
+  getRecentMessages,
   createMessage,
 };

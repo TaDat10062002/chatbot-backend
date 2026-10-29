@@ -71,6 +71,28 @@ describe('HTTP foundation', () => {
 });
 
 describe('validation middleware', () => {
+  it('rejects an invalid chat payload before accessing Supabase', async () => {
+    const response = await request(app)
+      .post('/api/chat')
+      .send({ conversationId: 'invalid', message: { role: 'assistant', content: '' } })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Invalid request data',
+      },
+    });
+  });
+
+  it('does not expose the removed chat streaming route', async () => {
+    await request(app)
+      .post('/api/chat/streaming')
+      .send({})
+      .expect(404);
+  });
+
   it('uses transformed body, params and query without mutating Express query', async () => {
     const response = await request(testApp).post('/input/7?page=2')
       .send({ name: '  test  ', extra: 'discard' }).expect(200);

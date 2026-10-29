@@ -10,8 +10,35 @@ export const openApiDocument = {
     { name: 'Health', description: 'Application liveness' },
     { name: 'Conversations', description: 'Conversation resources' },
     { name: 'Messages', description: 'Message resources' },
+    { name: 'Chat', description: 'AI chat completion resources' },
   ],
   paths: {
+    '/api/chat': {
+      post: {
+        tags: ['Chat'],
+        summary: 'Stream a chat completion using server-sent events',
+        operationId: 'streamChatCompletion',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ChatRequest' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'SSE stream containing delta, done, or error events.',
+            content: {
+              'text/event-stream': { schema: { type: 'string' } },
+            },
+          },
+          '400': { description: 'Invalid chat request.' },
+          '404': { description: 'Conversation not found.' },
+          '500': { $ref: '#/components/responses/InternalServerError' },
+        },
+      },
+    },
     '/api/v1/health': {
       get: {
         tags: ['Health'],
@@ -127,6 +154,24 @@ export const openApiDocument = {
       RequestId: { description: 'Trace ID for this request.', schema: { type: 'string' } },
     },
     schemas: {
+      ChatMessage: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['role', 'content'],
+        properties: {
+          role: { type: 'string', enum: ['user'] },
+          content: { type: 'string', minLength: 1, maxLength: 2000 },
+        },
+      },
+      ChatRequest: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['conversationId', 'message'],
+        properties: {
+          conversationId: { type: 'string', format: 'uuid' },
+          message: { $ref: '#/components/schemas/ChatMessage' },
+        },
+      },
       ErrorResponse: {
         type: 'object',
         required: ['success', 'error', 'requestId'],
