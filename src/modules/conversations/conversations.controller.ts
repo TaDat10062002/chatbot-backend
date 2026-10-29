@@ -4,6 +4,7 @@ import type {
   IdParams,
   ListQuery,
   MessagesQuery,
+  createConversation,
 } from "@/validation/conversations.schema.js";
 
 export const conversationController = {
@@ -65,12 +66,28 @@ export const conversationController = {
   async deleteConversation(req: Request, res: Response) {
     const { id } = req.validated?.params as IdParams;
 
-    const data = await conversationService.deleteConversation(id);
+    await conversationService.deleteConversation(id);
 
     return res.status(200).json({
       success: true,
       id: id,
       message: "Deleted conversation successfully",
+      requestId: req.requestId,
+    });
+  },
+
+  async createConversation(req: Request, res: Response) {
+    const { message } = req.validated?.body as createConversation;
+
+    const data = await conversationService.createConversation(message);
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        id: data.id,
+        title: data.title,
+      },
+      message: "Create conversation successfully",
       requestId: req.requestId,
     });
   },

@@ -86,9 +86,26 @@ async function deleteConversation(conversationId: string) {
   return data;
 }
 
+async function createConversation(message: string) {
+  let query = supabase
+    .from("conversations")
+    .insert({ title: message })
+    .select("id, title")
+    .single();
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
 export const conversationRepository = {
   findAll,
   findById,
   getConversationMessage,
   deleteConversation,
+  createConversation,
 };

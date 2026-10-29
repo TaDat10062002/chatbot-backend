@@ -4,6 +4,8 @@ import { envSchema } from '@/config/env.js';
 const valid = {
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_SECRET_KEY: 'sb_secret_test_key',
+  OPENAI_API_KEY: 'test-openai-api-key',
+  OPENAI_MODEL: 'test-openai-model',
   CORS_ORIGIN: 'http://localhost:5173',
 };
 
@@ -25,6 +27,8 @@ describe('environment validation', () => {
     { SUPABASE_PUBLISHABLE_KEY: 'invalid-key' },
     { SUPABASE_JWKS_URL: 'not-a-url' },
     { SUPABASE_JWKS_URL: 'http://example.com/jwks.json' },
+    { OPENAI_API_KEY: undefined }, { OPENAI_API_KEY: '' }, { OPENAI_API_KEY: '   ' },
+    { OPENAI_MODEL: undefined }, { OPENAI_MODEL: '' }, { OPENAI_MODEL: '   ' },
     { LOG_LEVEL: 'verbose' }, { LOG_DIR: '' }, { LOG_DIR: '   ' },
     { PORT: '' }, { PORT: '0' }, { PORT: '65536' }, { PORT: 'abc' },
     { NODE_ENV: 'staging' },
@@ -34,7 +38,7 @@ describe('environment validation', () => {
     expect(envSchema.safeParse({ ...valid, ...override }).success).toBe(false);
   });
 
-  it('requires the Supabase URL, secret key and CORS origin', () => {
+  it('requires Supabase, OpenAI and CORS configuration', () => {
     expect(envSchema.safeParse({}).success).toBe(false);
   });
 

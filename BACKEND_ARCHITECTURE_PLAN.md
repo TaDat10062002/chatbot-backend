@@ -23,7 +23,7 @@ Nguyên tắc chung:
 - Chỉ tạo abstraction khi giải quyết nhu cầu thực tế.
 - Không tự mở rộng scope hoặc thêm công nghệ để “dùng sau”.
 - Không tự thêm, xóa, diễn giải lại hoặc thay đổi backend business rule.
-- Chưa tự triển khai chatbot/AI, streaming, prompt management, retry AI, conversation/message business logic, auth/RLS hoặc upload.
+- Chỉ cấu hình OpenAI integration theo yêu cầu hiện tại; chưa triển khai prompt, streaming, retry AI, conversation/message business logic, auth/RLS hoặc upload.
 - Không dùng microservice, event bus, queue, Redis, WebSocket, DI framework, Generic Repository, Base Controller, CQRS, DDD đầy đủ hoặc ORM ở giai đoạn này.
 
 ## 2. Kiến trúc
@@ -55,7 +55,7 @@ Dependency chỉ đi theo một chiều:
 Route → Controller → Service → Repository → Database
 ```
 
-Không dùng Clean Architecture đầy đủ khi dự án chưa đủ lớn. External AI provider trong tương lai phải nằm sau provider interface/adapter và được gọi từ service, không gọi trực tiếp từ controller.
+Không dùng Clean Architecture đầy đủ khi dự án chưa đủ lớn. OpenAI nằm trong `src/services/openai.service.ts` như integration adapter, được gọi từ service của module và không được gọi trực tiếp từ controller.
 
 ## 3. Cấu trúc dự án
 
@@ -83,6 +83,9 @@ src/
 │       └── express.d.ts
 ├── routes/
 │   └── index.ts
+├── services/
+│   ├── README.md
+│   └── openai.service.ts
 └── modules/
     └── health/
         ├── health.controller.ts
@@ -216,6 +219,8 @@ Tuyệt đối không log Authorization header, JWT, cookies, password, database
 NODE_ENV=
 PORT=
 DATABASE_URL=
+OPENAI_API_KEY=
+OPENAI_MODEL=
 LOG_LEVEL=
 LOG_DIR=
 CORS_ORIGIN=
@@ -226,7 +231,7 @@ Không commit `.env` và không hardcode secret.
 Runtime dependencies:
 
 ```text
-express pg zod winston winston-daily-rotate-file dotenv helmet cors
+express pg zod winston winston-daily-rotate-file dotenv helmet cors openai
 ```
 
 Development dependencies:
@@ -294,6 +299,6 @@ Luôn tuân thủ:
 
 - Không sửa backend business rule.
 - Không implement chatbot/AI/auth hoặc feature ngoài yêu cầu.
-- Không tự thêm Redis, Docker, ORM, JWT/Auth, OpenAI/Gemini, Socket.IO/WebSocket, queue, Kafka/RabbitMQ, Swagger, GraphQL hoặc microservice.
+- Không tự thêm Redis, Docker, ORM, JWT/Auth, AI provider khác, Socket.IO/WebSocket, queue, Kafka/RabbitMQ, Swagger, GraphQL hoặc microservice.
 - Không tạo kiến trúc cho nhu cầu chưa tồn tại.
 - Nếu code hiện tại hoặc yêu cầu conflict với tài liệu này, phải báo rõ và dừng trước khi thay đổi.

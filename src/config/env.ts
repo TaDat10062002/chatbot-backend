@@ -23,6 +23,8 @@ export const envSchema = z.object({
   SUPABASE_JWKS_URL: z.union([
     z.url({ protocol: /^https$/ }), z.literal(''),
   ]).optional(),
+  OPENAI_API_KEY: z.string().trim().min(1),
+  OPENAI_MODEL: z.string().trim().min(1),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
   LOG_DIR: z.string().trim().min(1).default('logs'),
   CORS_ORIGIN: z.string().trim().refine((value) => {

@@ -1,4 +1,5 @@
 import { conversationRepository } from "@/modules/conversations/conversations.repository.js";
+import { openAIService, OpenAIService } from "@/services/openai.service.js";
 import { AppError } from "@/shared/errors/app-error.js";
 import { ERROR_CODES } from "@/shared/errors/error-codes.js";
 import { Cursor } from "@/types/conversations.js";
@@ -108,6 +109,14 @@ export const conversationService = {
     }
 
     const data = await conversationRepository.deleteConversation(id);
+
+    return data;
+  },
+
+  async createConversation(message: string) {
+    const title = await openAIService.generateConversationTitle(message);
+
+    const data = await conversationRepository.createConversation(title);
 
     return data;
   },

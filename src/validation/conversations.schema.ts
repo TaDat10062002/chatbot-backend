@@ -40,3 +40,9 @@ export const beforeSchema = z.object({
 });
 
 export type BeforeData = z.infer<typeof cursorSchema>;
+
+export const createConversationSchema = z.object({
+  message: z.string().min(1, { message: "Title is required" }),
+});
+
+export type createConversation = z.infer<typeof createConversationSchema>;

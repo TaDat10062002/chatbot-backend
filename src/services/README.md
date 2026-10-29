@@ -15,4 +15,9 @@ Controller → Service của module → Service tích hợp bên thứ ba
 - Service tích hợp không phụ thuộc Express Request/Response.
 - Credentials lấy từ cấu hình môi trường đã validate; không hardcode hoặc ghi vào log.
 
-Hiện tại thư mục chỉ có tài liệu này, chưa có tích hợp hoặc dependency mới.
+Tích hợp hiện có:
+
+- `openai.service.ts`: khởi tạo OpenAI SDK ở phía server và gọi Responses API bằng
+  `OPENAI_API_KEY` cùng `OPENAI_MODEL` đã được validate khi ứng dụng khởi động.
+- Integration này chỉ là adapter giao tiếp với OpenAI; prompt và business rule chatbot
+  phải nằm trong service của module khi có yêu cầu riêng.

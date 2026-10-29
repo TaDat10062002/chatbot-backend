@@ -1,8 +1,14 @@
 import { Router } from "express";
 import { healthRoutes } from "@/modules/health/health.routes.js";
-import { conversationsRoute } from "@/modules/conversations/conversations.route.js";
+import { conversationRoutes } from "@/modules/conversations/conversations.route.js";
+import { messageRoutes } from "@/modules/messages/messages.route.js";
 
 export const routes = Router();
 
 routes.use(healthRoutes);
-routes.use(conversationsRoute);
+
+// conversation endpoint
+routes.use(conversationRoutes);
+
+// message endpoint
+routes.use(messageRoutes);
