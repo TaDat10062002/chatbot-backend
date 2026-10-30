@@ -52,6 +52,7 @@ async function getRecentMessages(conversationId: string, limit: number) {
     .from("messages")
     .select("id, role, content, created_at")
     .eq("conversation_id", conversationId)
+    .neq("content", "")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(limit);
@@ -67,6 +68,7 @@ async function createMessage(
   conversationId: string,
   role: Enums<"role">,
   content: string,
+  status: Enums<"status"> = "completed",
 ) {
   const { data, error } = await supabase
     .from("messages")
@@ -74,7 +76,7 @@ async function createMessage(
       conversation_id: conversationId,
       role,
       content,
-      status: "completed",
+      status,
       updated_at: new Date().toISOString(),
     })
     .select("id, conversation_id, role, content, status, created_at")
@@ -87,11 +89,16 @@ async function createMessage(
   return data;
 }
 
-async function updateMessage(messageId: string, content: string) {
+async function updateMessage(
+  messageId: string,
+  content: string,
+  status?: Enums<"status">,
+) {
   const { data, error } = await supabase
     .from("messages")
     .update({
       content,
+      ...(status === undefined ? {} : { status }),
       updated_at: new Date().toISOString(),
     })
     .eq("id", messageId)

@@ -15,7 +15,7 @@ function writeSse(res: Response, payload: ChatStreamEvent) {
 
 async function chat(req: Request, res: Response) {
   const input = req.validated?.body as ChatRequest;
-  const { stream } = await chatService.createStream(input);
+  const { stream, assistantMessage } = await chatService.createStream(input);
 
   res.status(200);
   res.set({
@@ -37,6 +37,7 @@ async function chat(req: Request, res: Response) {
       }
 
       if (event.type === "error") {
+        await chatService.failAssistantMessage(assistantMessage.id);
         writeSse(res, {
           event: "error",
           data: {
@@ -53,6 +54,7 @@ async function chat(req: Request, res: Response) {
     }
 
     if (!responseId || !assistantContent.trim()) {
+      await chatService.failAssistantMessage(assistantMessage.id);
       writeSse(res, {
         event: "error",
         data: {
@@ -64,12 +66,11 @@ async function chat(req: Request, res: Response) {
     }
 
     await chatService.saveAssistantMessage(
-      input.conversationId,
+      assistantMessage.id,
       assistantContent,
     );
-    writeSse(res, { event: "done", data: { responseId } });
-    return res.end();
   } catch (error) {
+    await chatService.failAssistantMessage(assistantMessage.id);
     logger.error("Chat stream failed", {
       requestId: req.requestId,
       ...errorMetadata(error),
@@ -83,6 +84,9 @@ async function chat(req: Request, res: Response) {
     });
     return res.end();
   }
+
+  writeSse(res, { event: "done", data: { responseId } });
+  return res.end();
 }
 
 export const chatController = { chat };

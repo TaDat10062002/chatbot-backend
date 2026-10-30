@@ -6,6 +6,7 @@ import { AppError } from "@/shared/errors/app-error.js";
 import { ERROR_CODES } from "@/shared/errors/error-codes.js";
 import type { ChatRequest } from "@/validation/chat.schema.js";
 import OpenAI from "openai";
+import { errorMetadata, logger } from "@/infrastructure/logger/logger.js";
 
 const MAX_HISTORY_MESSAGES = 5;
 
@@ -26,7 +27,9 @@ function mapOpenAIError(error: unknown): never {
 }
 
 async function prepareChat(input: ChatRequest) {
-  const conversation = await conversationRepository.findById(input.conversationId);
+  const conversation = await conversationRepository.findById(
+    input.conversationId,
+  );
 
   if (!conversation) {
     throw new AppError("Conversation not found", {
@@ -55,6 +58,12 @@ async function prepareChat(input: ChatRequest) {
 
 async function createStream(input: ChatRequest) {
   const { context, savedUserMessage } = await prepareChat(input);
+  const assistantMessage = await messageRepository.createMessage(
+    input.conversationId,
+    "assistant",
+    "",
+    "processing",
+  );
   let stream: Awaited<ReturnType<typeof openAIService.createChatStream>>;
 
   try {
@@ -63,17 +72,31 @@ async function createStream(input: ChatRequest) {
       CHAT_DEVELOPER_PROMPT,
     );
   } catch (error) {
+    await failAssistantMessage(assistantMessage.id);
     mapOpenAIError(error);
   }
 
-  return { stream, userMessage: savedUserMessage };
+  return { stream, userMessage: savedUserMessage, assistantMessage };
 }
 
-async function saveAssistantMessage(conversationId: string, content: string) {
-  return messageRepository.createMessage(conversationId, "assistant", content);
+async function saveAssistantMessage(messageId: string, content: string) {
+  return messageRepository.updateMessage(messageId, content, "completed");
+}
+
+async function failAssistantMessage(messageId: string) {
+  try {
+    await messageRepository.updateMessage(messageId, "", "failed");
+  } catch (error) {
+    // A database outage must not hide the original chat failure.
+    logger.error("Failed to persist assistant message failure", {
+      assistantMessageId: messageId,
+      ...errorMetadata(error),
+    });
+  }
 }
 
 export const chatService = {
   createStream,
   saveAssistantMessage,
+  failAssistantMessage,
 };

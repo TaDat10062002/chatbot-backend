@@ -17,6 +17,7 @@ export const openApiDocument = {
       post: {
         tags: ['Chat'],
         summary: 'Stream a chat completion using server-sent events',
+        description: 'Creates an empty assistant message with status processing before requesting the OpenAI stream. Updates that same message to completed with its content before sending done, or attempts to mark it failed on a generation or persistence error. Empty assistant placeholders are excluded from the model context.',
         operationId: 'streamChatCompletion',
         requestBody: {
           required: true,

@@ -17,12 +17,3 @@ messageRoutes.get(
   }),
   controllerMessage.getConversationMessages,
 );
-
-messageRoutes.post(
-  "/message",
-
-  validate({
-    body: createMessageSchema,
-  }),
-  controllerMessage.createMessage,
-);

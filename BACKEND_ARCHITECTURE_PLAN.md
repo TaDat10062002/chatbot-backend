@@ -333,6 +333,9 @@ Phần này ghi nhận yêu cầu chat mới và ưu tiên hơn các mô tả ph
 - Backend lấy tối đa 5 message gần nhất của conversation từ `messageRepository`, sắp xếp lại theo thời gian tăng dần và ghép message user mới để tạo context gửi OpenAI.
 - Developer prompt được hardcode trong module backend theo prompt hiện tại của frontend.
 - Module chat kiểm tra conversation, gọi `OpenAIService` và lưu user/assistant message qua Supabase repository.
+- Theo yêu cầu bổ sung về status: user message được lưu với `completed`; assistant message được tạo trước khi gọi OpenAI với content rỗng và status `processing`. Trong lúc đọc stream, status giữ nguyên `processing`, không ghi database theo từng delta.
+- Khi OpenAI hoàn tất và có nội dung hợp lệ, cập nhật cùng assistant message với nội dung và status `completed` trong một lần ghi, rồi mới phát SSE `done`. Khi mở/đọc stream lỗi, stream không hoàn tất, nội dung rỗng hoặc lưu kết quả lỗi, cố gắng cập nhật assistant message thành `failed`; không lưu nội dung trả lời dở. Nếu database không ghi được status lỗi, ghi log và vẫn trả lỗi chat ban đầu.
+- Các message content rỗng không được đưa vào context gửi OpenAI; vẫn lấy tối đa 5 message gần nhất có nội dung. API lịch sử vẫn trả placeholder để client đọc status.
 - Không triển khai stop, continue, retry AI, auth/RLS hoặc upload trong phạm vi này.
 
 ```text

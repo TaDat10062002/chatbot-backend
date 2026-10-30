@@ -42,7 +42,7 @@ export type Database = {
           created_at: string
           id: string
           role: Database["public"]["Enums"]["role"]
-          status: Database["public"]["Enums"]["status"]
+          status: Database["public"]["Enums"]["status"] | null
           updated_at: string
         }
         Insert: {
@@ -51,8 +51,8 @@ export type Database = {
           created_at?: string
           id?: string
           role: Database["public"]["Enums"]["role"]
-          status?: Database["public"]["Enums"]["status"]
-          updated_at: string
+          status?: Database["public"]["Enums"]["status"] | null
+          updated_at?: string
         }
         Update: {
           content?: string
@@ -60,7 +60,7 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["role"]
-          status?: Database["public"]["Enums"]["status"]
+          status?: Database["public"]["Enums"]["status"] | null
           updated_at?: string
         }
         Relationships: [
@@ -82,15 +82,7 @@ export type Database = {
     }
     Enums: {
       role: "user" | "assistant"
-      status:
-        | "pending"
-        | "completed"
-        | "incomplete"
-        | "failed"
-        | "idle"
-        | "submitted"
-        | "streaming"
-        | "cancelled"
+      status: "processing" | "completed" | "failed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -219,16 +211,7 @@ export const Constants = {
   public: {
     Enums: {
       role: ["user", "assistant"],
-      status: [
-        "pending",
-        "completed",
-        "incomplete",
-        "failed",
-        "idle",
-        "submitted",
-        "streaming",
-        "cancelled",
-      ],
+      status: ["processing", "completed", "failed"],
     },
   },
 } as const
