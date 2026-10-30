@@ -22,3 +22,9 @@ export const chatRequestSchema = z.strictObject({
 
 export type ChatMessageInput = z.infer<typeof chatContextMessageSchema>;
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+export const idParamsSchema = z.object({
+  id: z.uuid({ message: "Message ID must be a valid UUID" }),
+});
+
+export type IdParams = z.infer<typeof idParamsSchema>;

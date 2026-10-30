@@ -41,6 +41,8 @@ export type Database = {
           conversation_id: string
           created_at: string
           id: string
+          reply_to_message_id: string | null
+          retry_time: number | null
           role: Database["public"]["Enums"]["role"]
           status: Database["public"]["Enums"]["status"] | null
           updated_at: string
@@ -50,6 +52,8 @@ export type Database = {
           conversation_id: string
           created_at?: string
           id?: string
+          reply_to_message_id?: string | null
+          retry_time?: number | null
           role: Database["public"]["Enums"]["role"]
           status?: Database["public"]["Enums"]["status"] | null
           updated_at?: string
@@ -59,6 +63,8 @@ export type Database = {
           conversation_id?: string
           created_at?: string
           id?: string
+          reply_to_message_id?: string | null
+          retry_time?: number | null
           role?: Database["public"]["Enums"]["role"]
           status?: Database["public"]["Enums"]["status"] | null
           updated_at?: string
@@ -69,6 +75,13 @@ export type Database = {
             columns: ["conversation_id"]
             isOneToOne: false
             referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_reply_to_message_id_fkey"
+            columns: ["reply_to_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
         ]

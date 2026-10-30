@@ -29,7 +29,7 @@ async function findAll(limit: number, cursor?: Cursor | null, search?: string) {
   return data ?? [];
 }
 
-async function findById(id: string) {
+async function findById(id?: string) {
   let query = supabase
     .from("conversations")
     .select("*")
