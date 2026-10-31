@@ -40,6 +40,7 @@ describe('Swagger development-only documentation', () => {
     expect(response.body.openapi).toBe('3.0.3');
     expect(Object.keys(response.body.paths)).toEqual([
       '/api/chat',
+      '/api/retry/{id}',
       '/api/v1/health',
       '/api/v1/conversation/{id}/messages',
       '/api/v1/conversation/{id}',
@@ -49,6 +50,19 @@ describe('Swagger development-only documentation', () => {
       .toEqual({ $ref: '#/components/schemas/ChatRequest' });
     expect(response.body.paths['/api/chat'].post.responses['200'].content)
       .toHaveProperty('text/event-stream');
+    const retry = response.body.paths['/api/retry/{id}'].post;
+    expect(retry.parameters).toContainEqual(expect.objectContaining({
+      name: 'id',
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    }));
+    expect(retry.responses['200'].content).toHaveProperty('text/event-stream');
+    expect(retry.responses).toMatchObject({
+      '400': { description: 'Invalid assistant message ID.' },
+      '404': { description: 'Message not found or retry limit exceeded.' },
+      '409': { description: 'The message is not in a retryable state.' },
+    });
     const health = await request(app).get('/api/v1/health').expect(200);
     expect(response.body.paths['/api/v1/health'].get.responses['200'].content['application/json'].example)
       .toEqual(health.body);

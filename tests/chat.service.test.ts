@@ -4,6 +4,7 @@ const findConversationById = vi.fn();
 const getRecentMessages = vi.fn();
 const createMessage = vi.fn();
 const updateMessage = vi.fn();
+const findMessageById = vi.fn();
 const createChatStream = vi.fn();
 
 vi.mock("@/modules/conversations/conversations.repository.js", () => ({
@@ -11,7 +12,12 @@ vi.mock("@/modules/conversations/conversations.repository.js", () => ({
 }));
 
 vi.mock("@/modules/messages/message.repository.js", () => ({
-  messageRepository: { createMessage, updateMessage, getRecentMessages },
+  messageRepository: {
+    createMessage,
+    updateMessage,
+    getRecentMessages,
+    findById: findMessageById,
+  },
 }));
 
 vi.mock("@/services/openai.service.js", () => ({
@@ -34,6 +40,13 @@ describe("chatService repository ownership", () => {
       id: `${role}-message`,
     }));
     updateMessage.mockResolvedValue({ id: "assistant-message" });
+    findMessageById.mockImplementation(async (id: string) => ({
+      id,
+      conversation_id: input.conversationId,
+      reply_to_message_id: id === "assistant-message" ? "user-message" : null,
+      retry_time: null,
+      status: id === "assistant-message" ? "failed" : "completed",
+    }));
   });
 
   it("builds context from five recent messages plus the new user message", async () => {
@@ -63,7 +76,11 @@ describe("chatService repository ownership", () => {
       ],
       expect.any(String),
     );
-    await chatService.saveAssistantMessage("assistant-message", "Hoàn tất");
+    await chatService.saveAssistantMessage(
+      "user-message",
+      "assistant-message",
+      "Hoàn tất",
+    );
 
     expect(createMessage).toHaveBeenNthCalledWith(
       1,
@@ -80,8 +97,12 @@ describe("chatService repository ownership", () => {
     );
     expect(updateMessage).toHaveBeenCalledWith(
       "assistant-message",
-      "Hoàn tất",
-      "completed",
+      {
+        content: "Hoàn tất",
+        replyToMessageId: "user-message",
+        retryTime: null,
+        status: "completed",
+      },
     );
     expect(createMessage).toHaveBeenCalledTimes(2);
   });
@@ -123,7 +144,13 @@ describe("chatService repository ownership", () => {
       message: "AI service is unavailable",
     });
     expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
-      "assistant-message", "", "failed",
+      "assistant-message",
+      {
+        content: "",
+        replyToMessageId: "user-message",
+        retryTime: 0,
+        status: "failed",
+      },
     );
   });
 
@@ -145,5 +172,30 @@ describe("chatService repository ownership", () => {
     await expect(chatService.createStream(input)).rejects.toBe(error);
     expect(createChatStream).not.toHaveBeenCalled();
     expect(updateMessage).not.toHaveBeenCalled();
+  });
+
+  it("retries the same failed assistant message without creating new messages", async () => {
+    const stream = { async *[Symbol.asyncIterator]() {} };
+    getRecentMessages.mockResolvedValue([
+      { id: "user-message", role: "user", content: "Thử lại" },
+    ]);
+    createChatStream.mockResolvedValue(stream);
+
+    await expect(chatService.retry("assistant-message")).resolves.toMatchObject({
+      stream,
+      userMessage: { id: "user-message" },
+      assistantMessage: { id: "assistant-message" },
+    });
+
+    expect(getRecentMessages).toHaveBeenCalledWith(input.conversationId, 5);
+    expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
+      "assistant-message",
+      { status: "processing" },
+    );
+    expect(createChatStream).toHaveBeenCalledWith(
+      [{ role: "user", content: "Thử lại" }],
+      expect.any(String),
+    );
+    expect(createMessage).not.toHaveBeenCalled();
   });
 });

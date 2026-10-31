@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { chatService } from "./chat.service.js";
-import type { ChatRequest } from "@/validation/chat.schema.js";
+import type { ChatRequest, IdParams } from "@/validation/chat.schema.js";
 import { errorMetadata, logger } from "@/infrastructure/logger/logger.js";
 
 type ChatStreamEvent =
@@ -8,15 +8,18 @@ type ChatStreamEvent =
   | { event: "done"; data: { responseId: string } }
   | { event: "error"; data: { code: string; message: string } };
 
+type ChatStreamResult = Awaited<ReturnType<typeof chatService.createStream>>;
+
 function writeSse(res: Response, payload: ChatStreamEvent) {
   res.write(`event: ${payload.event}\n`);
   res.write(`data: ${JSON.stringify(payload.data)}\n\n`);
 }
 
-async function chat(req: Request, res: Response) {
-  const input = req.validated?.body as ChatRequest;
-  const { stream, assistantMessage } = await chatService.createStream(input);
-
+async function handleChatStream(
+  req: Request,
+  res: Response,
+  { stream, assistantMessage, userMessage }: ChatStreamResult,
+) {
   res.status(200);
   res.set({
     "Content-Type": "text/event-stream; charset=utf-8",
@@ -37,7 +40,10 @@ async function chat(req: Request, res: Response) {
       }
 
       if (event.type === "error") {
-        await chatService.failAssistantMessage(assistantMessage.id);
+        await chatService.failAssistantMessage(
+          userMessage.id,
+          assistantMessage.id,
+        );
         writeSse(res, {
           event: "error",
           data: {
@@ -54,7 +60,10 @@ async function chat(req: Request, res: Response) {
     }
 
     if (!responseId || !assistantContent.trim()) {
-      await chatService.failAssistantMessage(assistantMessage.id);
+      await chatService.failAssistantMessage(
+        userMessage.id,
+        assistantMessage.id,
+      );
       writeSse(res, {
         event: "error",
         data: {
@@ -66,11 +75,12 @@ async function chat(req: Request, res: Response) {
     }
 
     await chatService.saveAssistantMessage(
+      userMessage.id,
       assistantMessage.id,
       assistantContent,
     );
   } catch (error) {
-    await chatService.failAssistantMessage(assistantMessage.id);
+    await chatService.failAssistantMessage(userMessage.id, assistantMessage.id);
     logger.error("Chat stream failed", {
       requestId: req.requestId,
       ...errorMetadata(error),
@@ -89,4 +99,18 @@ async function chat(req: Request, res: Response) {
   return res.end();
 }
 
-export const chatController = { chat };
+async function chat(req: Request, res: Response) {
+  const input = req.validated?.body as ChatRequest;
+  const streamResult = await chatService.createStream(input);
+
+  return handleChatStream(req, res, streamResult);
+}
+
+async function retry(req: Request, res: Response) {
+  const { id: assistantMessageId } = req.params as IdParams;
+  const streamResult = await chatService.retry(assistantMessageId);
+
+  return handleChatStream(req, res, streamResult);
+}
+
+export const chatController = { chat, retry };

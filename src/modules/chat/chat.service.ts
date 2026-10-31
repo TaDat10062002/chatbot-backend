@@ -4,7 +4,10 @@ import { messageRepository } from "@/modules/messages/message.repository.js";
 import { openAIService } from "@/services/openai.service.js";
 import { AppError } from "@/shared/errors/app-error.js";
 import { ERROR_CODES } from "@/shared/errors/error-codes.js";
-import type { ChatRequest } from "@/validation/chat.schema.js";
+import type {
+  ChatMessageInput,
+  ChatRequest,
+} from "@/validation/chat.schema.js";
 import OpenAI from "openai";
 import { errorMetadata, logger } from "@/infrastructure/logger/logger.js";
 
@@ -56,6 +59,19 @@ async function prepareChat(input: ChatRequest) {
   return { context, savedUserMessage };
 }
 
+async function startChatStream(
+  context: ChatMessageInput[],
+  userMessageId: string,
+  assistantMessageId: string,
+) {
+  try {
+    return await openAIService.createChatStream(context, CHAT_DEVELOPER_PROMPT);
+  } catch (error) {
+    await failAssistantMessage(userMessageId, assistantMessageId);
+    mapOpenAIError(error);
+  }
+}
+
 async function createStream(input: ChatRequest) {
   const { context, savedUserMessage } = await prepareChat(input);
   const assistantMessage = await messageRepository.createMessage(
@@ -64,39 +80,102 @@ async function createStream(input: ChatRequest) {
     "",
     "processing",
   );
-  let stream: Awaited<ReturnType<typeof openAIService.createChatStream>>;
-
-  try {
-    stream = await openAIService.createChatStream(
-      context,
-      CHAT_DEVELOPER_PROMPT,
-    );
-  } catch (error) {
-    await failAssistantMessage(assistantMessage.id);
-    mapOpenAIError(error);
-  }
+  const stream = await startChatStream(
+    context,
+    savedUserMessage.id,
+    assistantMessage.id,
+  );
 
   return { stream, userMessage: savedUserMessage, assistantMessage };
 }
 
-async function saveAssistantMessage(messageId: string, content: string) {
-  return messageRepository.updateMessage(messageId, content, "completed");
+async function saveAssistantMessage(
+  userMessageId: string,
+  assistantMessageId: string,
+  content: string,
+) {
+  return messageRepository.updateMessage(assistantMessageId, {
+    content,
+    replyToMessageId: userMessageId,
+    retryTime: null,
+    status: "completed",
+  });
 }
 
-async function failAssistantMessage(messageId: string) {
+async function failAssistantMessage(
+  userMessageId: string,
+  assistantMessageId: string,
+) {
   try {
-    await messageRepository.updateMessage(messageId, "", "failed");
+    const message = await messageRepository.findById(assistantMessageId);
+
+    await messageRepository.updateMessage(message.id, {
+      content: "",
+      replyToMessageId: userMessageId,
+      retryTime: message.retry_time !== null ? message.retry_time + 1 : 0,
+      status: "failed",
+    });
   } catch (error) {
     // A database outage must not hide the original chat failure.
     logger.error("Failed to persist assistant message failure", {
-      assistantMessageId: messageId,
+      assistantMessageId: assistantMessageId,
       ...errorMetadata(error),
     });
   }
+}
+
+async function retry(assistantMessageId: string) {
+  const message = await messageRepository.findById(assistantMessageId);
+
+  if (message.status !== "failed") {
+    throw new AppError("This message cannot be retried in its current state.", {
+      statusCode: 409,
+      code: ERROR_CODES.RETRY_LIMIT_EXCEEDED,
+    });
+  }
+
+  if (message.retry_time && message.retry_time >= 3) {
+    throw new AppError(
+      "You have exceeded the maximum number of retry attempts allowed.",
+      {
+        statusCode: 404,
+        code: ERROR_CODES.RETRY_LIMIT_EXCEEDED,
+      },
+    );
+  }
+
+  const recentMessages = await messageRepository.getRecentMessages(
+    message.conversation_id,
+    MAX_HISTORY_MESSAGES,
+  );
+
+  const context = [...recentMessages]
+    .reverse()
+    .map(({ role, content }) => ({ role, content }));
+
+  const assistantMessage = await messageRepository.updateMessage(
+    assistantMessageId,
+    {
+      status: "processing",
+    },
+  );
+
+  const stream = await startChatStream(
+    context,
+    String(message.reply_to_message_id),
+    assistantMessage.id,
+  );
+
+  const userMessage = await messageRepository.findById(
+    String(message.reply_to_message_id),
+  );
+
+  return { stream, userMessage, assistantMessage };
 }
 
 export const chatService = {
   createStream,
   saveAssistantMessage,
   failAssistantMessage,
+  retry,
 };

@@ -6,13 +6,19 @@ const findConversationById = vi.fn();
 const getRecentMessages = vi.fn();
 const createMessage = vi.fn();
 const updateMessage = vi.fn();
+const findMessageById = vi.fn();
 const createChatStream = vi.fn();
 
 vi.mock("@/modules/conversations/conversations.repository.js", () => ({
   conversationRepository: { findById: findConversationById },
 }));
 vi.mock("@/modules/messages/message.repository.js", () => ({
-  messageRepository: { createMessage, updateMessage, getRecentMessages },
+  messageRepository: {
+    createMessage,
+    updateMessage,
+    getRecentMessages,
+    findById: findMessageById,
+  },
 }));
 vi.mock("@/services/openai.service.js", () => ({
   openAIService: { createChatStream },
@@ -52,6 +58,13 @@ describe("chat stream message lifecycle", () => {
       id: `${role}-message`,
     }));
     updateMessage.mockResolvedValue({ id: "assistant-message" });
+    findMessageById.mockImplementation(async (id: string) => ({
+      id,
+      conversation_id: input.conversationId,
+      reply_to_message_id: id === "user-message" ? null : "user-message",
+      retry_time: null,
+      status: id === "user-message" ? "completed" : "failed",
+    }));
   });
 
   it("keeps processing while reading deltas and completes the same message before done", async () => {
@@ -74,8 +87,48 @@ describe("chat stream message lifecycle", () => {
     expect(response.text).not.toContain("event: error");
     expect(createMessage).toHaveBeenCalledTimes(2);
     expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
-      "assistant-message", "Xin chào", "completed",
+      "assistant-message",
+      {
+        content: "Xin chào",
+        replyToMessageId: "user-message",
+        retryTime: null,
+        status: "completed",
+      },
     );
+  });
+
+  it("uses the same SSE lifecycle when retrying a failed message", async () => {
+    const assistantMessageId = "650e8400-e29b-41d4-a716-446655440000";
+    createChatStream.mockResolvedValue(streamEvents(
+      { type: "response.output_text.delta", delta: "Thử lại" },
+      { type: "response.completed", response: { id: "response-retry" } },
+    ));
+    updateMessage.mockImplementation(async (id: string) => ({ id }));
+
+    const response = await request(app)
+      .post(`/api/retry/${assistantMessageId}`)
+      .expect(200);
+
+    expect(response.text).toContain('event: delta\ndata: {"text":"Thử lại"}');
+    expect(response.text).toContain(
+      'event: done\ndata: {"responseId":"response-retry"}',
+    );
+    expect(updateMessage).toHaveBeenNthCalledWith(
+      1,
+      assistantMessageId,
+      { status: "processing" },
+    );
+    expect(updateMessage).toHaveBeenNthCalledWith(
+      2,
+      assistantMessageId,
+      {
+        content: "Thử lại",
+        replyToMessageId: "user-message",
+        retryTime: null,
+        status: "completed",
+      },
+    );
+    expect(createMessage).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -91,7 +144,13 @@ describe("chat stream message lifecycle", () => {
     expect(response.text).toContain(`"code":"${code}"`);
     expect(response.text).not.toContain("event: done");
     expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
-      "assistant-message", "", "failed",
+      "assistant-message",
+      {
+        content: "",
+        replyToMessageId: "user-message",
+        retryTime: 0,
+        status: "failed",
+      },
     );
     expect(createMessage).toHaveBeenCalledTimes(2);
   });
@@ -107,7 +166,13 @@ describe("chat stream message lifecycle", () => {
     expect(response.text).toContain('"code":"STREAM_ERROR"');
     expect(response.text).not.toContain("event: done");
     expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
-      "assistant-message", "", "failed",
+      "assistant-message",
+      {
+        content: "",
+        replyToMessageId: "user-message",
+        retryTime: 0,
+        status: "failed",
+      },
     );
   });
 
@@ -122,8 +187,18 @@ describe("chat stream message lifecycle", () => {
 
     expect(response.text).toContain("event: error");
     expect(response.text).not.toContain("event: done");
-    expect(updateMessage).toHaveBeenNthCalledWith(1, "assistant-message", "Hoàn tất", "completed");
-    expect(updateMessage).toHaveBeenNthCalledWith(2, "assistant-message", "", "failed");
+    expect(updateMessage).toHaveBeenNthCalledWith(1, "assistant-message", {
+      content: "Hoàn tất",
+      replyToMessageId: "user-message",
+      retryTime: null,
+      status: "completed",
+    });
+    expect(updateMessage).toHaveBeenNthCalledWith(2, "assistant-message", {
+      content: "",
+      replyToMessageId: "user-message",
+      retryTime: 0,
+      status: "failed",
+    });
   });
 
   it("still returns the stream error if the failed status cannot be persisted", async () => {

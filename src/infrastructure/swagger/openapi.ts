@@ -40,6 +40,35 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/retry/{id}': {
+      post: {
+        tags: ['Chat'],
+        summary: 'Retry a failed assistant message using server-sent events',
+        description: 'Retries the same failed assistant message without creating new messages. The message returns to processing while OpenAI streams, then follows the same completed or failed lifecycle as a new chat request.',
+        operationId: 'retryChatCompletion',
+        parameters: [{
+          name: 'id',
+          in: 'path',
+          required: true,
+          description: 'Failed assistant message ID.',
+          schema: { type: 'string', format: 'uuid' },
+        }],
+        responses: {
+          '200': {
+            description: 'SSE stream containing delta, done, or error events.',
+            content: {
+              'text/event-stream': { schema: { type: 'string' } },
+            },
+          },
+          '400': { description: 'Invalid assistant message ID.' },
+          '404': { description: 'Message not found or retry limit exceeded.' },
+          '409': { description: 'The message is not in a retryable state.' },
+          '429': { description: 'The AI provider rate limit was reached.' },
+          '502': { description: 'The AI provider is unavailable.' },
+          '500': { $ref: '#/components/responses/InternalServerError' },
+        },
+      },
+    },
     '/api/v1/health': {
       get: {
         tags: ['Health'],

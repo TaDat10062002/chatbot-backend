@@ -23,7 +23,7 @@ Nguyên tắc chung:
 - Chỉ tạo abstraction khi giải quyết nhu cầu thực tế.
 - Không tự mở rộng scope hoặc thêm công nghệ để “dùng sau”.
 - Không tự thêm, xóa, diễn giải lại hoặc thay đổi backend business rule.
-- Chỉ cấu hình OpenAI integration theo yêu cầu hiện tại; chưa triển khai prompt, streaming, retry AI, conversation/message business logic, auth/RLS hoặc upload.
+- OpenAI/chat integration chỉ triển khai theo các ngoại lệ đã được duyệt tại mục 13; chưa triển khai auth/RLS, upload hoặc tính năng ngoài phạm vi đã ghi.
 - Không dùng microservice, event bus, queue, Redis, WebSocket, DI framework, Generic Repository, Base Controller, CQRS, DDD đầy đủ hoặc ORM ở giai đoạn này.
 
 ## 2. Kiến trúc
@@ -326,9 +326,9 @@ Luôn tuân thủ:
 
 ## 13. Ngoại lệ chat API đã được duyệt
 
-Phần này ghi nhận yêu cầu chat mới và ưu tiên hơn các mô tả phạm vi cũ phía trên có nội dung "chưa triển khai chatbot/streaming".
+Phần này ghi nhận yêu cầu chat và retry đã được duyệt, đồng thời ưu tiên hơn các mô tả phạm vi cũ phía trên có nội dung "chưa triển khai chatbot/streaming/retry AI".
 
-- Chỉ cung cấp `POST /api/chat`; endpoint này trả SSE với các event `delta`, `done` và `error`.
+- Cung cấp `POST /api/chat` và `POST /api/retry/:id`; cả hai endpoint trả SSE với các event `delta`, `done` và `error`.
 - Endpoint nhận `{ conversationId, message: { role: "user", content } }`.
 - Backend lấy tối đa 5 message gần nhất của conversation từ `messageRepository`, sắp xếp lại theo thời gian tăng dần và ghép message user mới để tạo context gửi OpenAI.
 - Developer prompt được hardcode trong module backend theo prompt hiện tại của frontend.
@@ -336,7 +336,10 @@ Phần này ghi nhận yêu cầu chat mới và ưu tiên hơn các mô tả ph
 - Theo yêu cầu bổ sung về status: user message được lưu với `completed`; assistant message được tạo trước khi gọi OpenAI với content rỗng và status `processing`. Trong lúc đọc stream, status giữ nguyên `processing`, không ghi database theo từng delta.
 - Khi OpenAI hoàn tất và có nội dung hợp lệ, cập nhật cùng assistant message với nội dung và status `completed` trong một lần ghi, rồi mới phát SSE `done`. Khi mở/đọc stream lỗi, stream không hoàn tất, nội dung rỗng hoặc lưu kết quả lỗi, cố gắng cập nhật assistant message thành `failed`; không lưu nội dung trả lời dở. Nếu database không ghi được status lỗi, ghi log và vẫn trả lỗi chat ban đầu.
 - Các message content rỗng không được đưa vào context gửi OpenAI; vẫn lấy tối đa 5 message gần nhất có nội dung. API lịch sử vẫn trả placeholder để client đọc status.
-- Không triển khai stop, continue, retry AI, auth/RLS hoặc upload trong phạm vi này.
+- Retry chỉ áp dụng cho assistant message có status `failed`. Message có status khác bị từ chối với `409`; message có `retry_time >= 3` bị từ chối theo lỗi giới hạn retry hiện tại.
+- Retry không tạo thêm user/assistant message. Backend cập nhật lại chính assistant message sang `processing`, lấy tối đa 5 message gần nhất có nội dung làm context rồi mở OpenAI stream. Khi thành công hoặc thất bại, retry dùng chung lifecycle hoàn tất/lỗi và SSE handler với chat mới.
+- Khi assistant message thất bại, content được giữ rỗng, liên kết `reply_to_message_id` được giữ theo user message và `retry_time` tăng theo rule hiện tại (`null` chuyển thành `0`, các lần lỗi tiếp theo tăng thêm `1`). Khi hoàn tất, content và status `completed` được ghi trong một lần update trước SSE `done`.
+- Không triển khai stop, continue, auth/RLS hoặc upload trong phạm vi này.
 
 ```text
 src/

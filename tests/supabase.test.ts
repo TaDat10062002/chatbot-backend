@@ -14,14 +14,14 @@ it('initializes without network I/O and authenticates SDK queries with the secre
   const { supabase } = await import('@/infrastructure/database/supabase.js');
   expect(fetchMock).not.toHaveBeenCalled();
 
-  // Only the mocked HTTP transport is used; this table is not created or queried remotely.
-  const { data, error } = await supabase.from('test_items').select('id');
+  // Only the mocked HTTP transport is used; no table is queried remotely.
+  const { data, error } = await supabase.from('messages').select('id');
   expect(error).toBeNull();
   expect(data).toEqual([{ id: 1 }]);
   expect(fetchMock).toHaveBeenCalledOnce();
 
   const [url, options] = fetchMock.mock.calls[0]!;
-  expect(String(url)).toBe('https://example.supabase.co/rest/v1/test_items?select=id');
+  expect(String(url)).toBe('https://example.supabase.co/rest/v1/messages?select=id');
   const headers = new Headers(options?.headers);
   expect(headers.get('apikey')).toBe('sb_secret_test_key');
   expect(headers.get('authorization')).toBe('Bearer sb_secret_test_key');

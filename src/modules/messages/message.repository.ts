@@ -1,6 +1,8 @@
 import { supabase } from "@/infrastructure/database/supabase.js";
 import type { Cursor } from "@/types/conversations.js";
-import type { Enums } from "@/database.types.js";
+import type { Enums, TablesUpdate } from "@/database.types.js";
+import { AppError } from "@/shared/errors/app-error.js";
+import { ERROR_CODES } from "@/shared/errors/error-codes.js";
 
 async function findConversationById(id: string) {
   const query = supabase
@@ -89,21 +91,66 @@ async function createMessage(
   return data;
 }
 
+type UpdateMessageInput = {
+  content?: string;
+  replyToMessageId?: string | null;
+  retryTime?: number | null;
+  status?: Enums<"status">;
+};
+
 async function updateMessage(
   messageId: string,
-  content: string,
-  status?: Enums<"status">,
+  input: UpdateMessageInput,
 ) {
+  const update: TablesUpdate<"messages"> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if (input.content !== undefined) {
+    update.content = input.content;
+  }
+
+  if (input.replyToMessageId !== undefined) {
+    update.reply_to_message_id = input.replyToMessageId;
+  }
+
+  if (input.retryTime !== undefined) {
+    update.retry_time = input.retryTime;
+  }
+
+  if (input.status !== undefined) {
+    update.status = input.status;
+  }
+
   const { data, error } = await supabase
     .from("messages")
-    .update({
-      content,
-      ...(status === undefined ? {} : { status }),
-      updated_at: new Date().toISOString(),
-    })
+    .update(update)
     .eq("id", messageId)
-    .select("id, conversation_id, role, content, status, created_at, updated_at")
+    .select(
+      "id, conversation_id, role, content, status, created_at, updated_at",
+    )
     .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
+async function findById(id: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (!data) {
+    throw new AppError("Message Id not found", {
+      statusCode: 404,
+      code: ERROR_CODES.NOT_FOUND,
+    });
+  }
 
   if (error) {
     throw error;
@@ -118,4 +165,5 @@ export const messageRepository = {
   getRecentMessages,
   createMessage,
   updateMessage,
+  findById,
 };
