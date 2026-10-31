@@ -66,6 +66,27 @@ async function getRecentMessages(conversationId: string, limit: number) {
   return data ?? [];
 }
 
+async function getRecentMessagesForRetry(
+  conversationId: string,
+  limit: number,
+  created_at: string,
+) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, role, content, created_at")
+    .eq("conversation_id", conversationId)
+    .lt("created_at", created_at)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw error;
+  }
+
+  return data ?? [];
+}
+
 async function createMessage(
   conversationId: string,
   role: Enums<"role">,
@@ -98,10 +119,7 @@ type UpdateMessageInput = {
   status?: Enums<"status">;
 };
 
-async function updateMessage(
-  messageId: string,
-  input: UpdateMessageInput,
-) {
+async function updateMessage(messageId: string, input: UpdateMessageInput) {
   const update: TablesUpdate<"messages"> = {
     updated_at: new Date().toISOString(),
   };
@@ -166,4 +184,5 @@ export const messageRepository = {
   createMessage,
   updateMessage,
   findById,
+  getRecentMessagesForRetry,
 };

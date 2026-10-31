@@ -144,15 +144,30 @@ async function retry(assistantMessageId: string) {
     );
   }
 
-  const recentMessages = await messageRepository.getRecentMessages(
+  if (!message.reply_to_message_id) {
+    throw new AppError("The original user message was not found.", {
+      statusCode: 409,
+      code: ERROR_CODES.CONFLICT,
+    });
+  }
+
+  const userMessage = await messageRepository.findById(
+    message.reply_to_message_id,
+  );
+
+  const recentMessages = await messageRepository.getRecentMessagesForRetry(
     message.conversation_id,
     MAX_HISTORY_MESSAGES,
+    userMessage.created_at,
   );
 
   const context = [...recentMessages]
     .reverse()
     .map(({ role, content }) => ({ role, content }));
 
+  context.push({ role: userMessage.role, content: userMessage.content });
+
+  console.log(context);
   const assistantMessage = await messageRepository.updateMessage(
     assistantMessageId,
     {
@@ -164,10 +179,6 @@ async function retry(assistantMessageId: string) {
     context,
     String(message.reply_to_message_id),
     assistantMessage.id,
-  );
-
-  const userMessage = await messageRepository.findById(
-    String(message.reply_to_message_id),
   );
 
   return { stream, userMessage, assistantMessage };
