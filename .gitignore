@@ -1,13 +1,7 @@
-node_modules/
-.npm-cache/
-dist/
-coverage/
-src/generated/prisma/
-.env
-.env.*
-!.env.example
-logs/*
-!logs/.gitkeep
-*.tsbuildinfo
-npm-debug.log*
+/*
+
+!/.gitignore
+!/src/
+!/package.json
+!/package-lock.json
 

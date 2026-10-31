@@ -167,7 +167,6 @@ async function retry(assistantMessageId: string) {
 
   context.push({ role: userMessage.role, content: userMessage.content });
 
-  console.log(context);
   const assistantMessage = await messageRepository.updateMessage(
     assistantMessageId,
     {
