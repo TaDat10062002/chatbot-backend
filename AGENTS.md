@@ -39,17 +39,20 @@ Không tự suy diễn rule còn thiếu hoặc implement chatbot/business logic
 
 ## 3. Source of truth — BACKEND_ARCHITECTURE_PLAN.md
 
-Bắt buộc đọc `BACKEND_ARCHITECTURE_PLAN.md` trước khi phân tích, lập kế hoạch hoặc thay đổi dự án.
+`BACKEND_ARCHITECTURE_PLAN.md` là tài liệu source of truth về backend architecture, project structure, technology choices, implementation phases và constraints.
 
-Đây là source of truth duy nhất cho:
+Quy tắc đọc tài liệu:
 
-- Backend architecture và project structure.
-- Technology choices.
-- Implementation phases, scope và constraints.
+- Không mặc định đọc toàn bộ `BACKEND_ARCHITECTURE_PLAN.md` trong mọi tác vụ.
+- Chỉ đọc khi người dùng yêu cầu, hoặc khi tác vụ thực sự cần đối chiếu thông tin kiến trúc trong tài liệu.
+- Khi cần tra cứu, chỉ đọc phần liên quan đến phạm vi công việc, không đọc toàn bộ nếu không cần thiết.
+- Không sử dụng tài liệu `.md` khác để tự thay thế các quyết định kiến trúc trong source of truth.
 
-Không sử dụng file `.md` khác để thay thế architecture hoặc project structure.
+Nếu phát hiện conflict giữa code, yêu cầu hiện tại và architecture plan:
 
-Nếu code hoặc yêu cầu hiện tại conflict với source of truth và không thuộc ngoại lệ đã được người dùng chấp thuận, phải báo conflict và dừng trước khi thay đổi.
+- Chỉ rõ nội dung conflict.
+- Không tự suy đoán hoặc tự thay đổi kiến trúc.
+- Dừng trước khi thay đổi code và chờ người dùng quyết định.
 
 ## 4. Đồng bộ architecture plan
 
