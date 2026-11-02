@@ -80,6 +80,7 @@ async function createStream(input: ChatRequest) {
     "",
     "processing",
   );
+  await conversationRepository.touchConversation(input.conversationId);
   const stream = await startChatStream(
     context,
     savedUserMessage.id,
@@ -107,7 +108,8 @@ async function editMessage(messageId: string, content: string) {
   const completedReply = await messageRepository.findCompletedAssistantReply(
     userMessage.id,
   );
-  if (!completedReply) {
+
+  if (completedReply && completedReply.status !== "completed") {
     throw new AppError("Only completed turns can be edited.", {
       statusCode: 409,
       code: ERROR_CODES.CONFLICT,
@@ -119,10 +121,13 @@ async function editMessage(messageId: string, content: string) {
     userMessage.conversation_id,
   );
   if (tail.some(({ status }) => status === "processing")) {
-    throw new AppError("A response is currently processing in this conversation.", {
-      statusCode: 409,
-      code: ERROR_CODES.CONFLICT,
-    });
+    throw new AppError(
+      "A response is currently processing in this conversation.",
+      {
+        statusCode: 409,
+        code: ERROR_CODES.CONFLICT,
+      },
+    );
   }
 
   const previousContent = userMessage.content;
@@ -137,8 +142,12 @@ async function editMessage(messageId: string, content: string) {
   context.push({ role: "user", content });
 
   await messageRepository.updateMessage(userMessage.id, { content });
-  let deletedTail: Awaited<ReturnType<typeof messageRepository.getMessagesAfter>> = [];
-  let assistantMessage: Awaited<ReturnType<typeof messageRepository.createMessage>> | null = null;
+  let deletedTail: Awaited<
+    ReturnType<typeof messageRepository.getMessagesAfter>
+  > = [];
+  let assistantMessage: Awaited<
+    ReturnType<typeof messageRepository.createMessage>
+  > | null = null;
   try {
     deletedTail = await messageRepository.deleteMessagesAfter(
       userMessage,
@@ -175,9 +184,14 @@ async function editMessage(messageId: string, content: string) {
     });
   }
 
+  await conversationRepository.touchConversation(userMessage.conversation_id);
   // Once the replacement row exists, stream failures follow the same failed-status
   // path as regular chat and must not restore the deleted tail.
-  const stream = await startChatStream(context, userMessage.id, assistantMessage.id);
+  const stream = await startChatStream(
+    context,
+    userMessage.id,
+    assistantMessage.id,
+  );
   return { stream, userMessage: { ...userMessage, content }, assistantMessage };
 }
 
@@ -186,12 +200,14 @@ async function saveAssistantMessage(
   assistantMessageId: string,
   content: string,
 ) {
-  return messageRepository.updateMessage(assistantMessageId, {
+  const message = await messageRepository.updateMessage(assistantMessageId, {
     content,
     replyToMessageId: userMessageId,
     retryTime: null,
     status: "completed",
   });
+  await conversationRepository.touchConversation(message.conversation_id);
+  return message;
 }
 
 async function failAssistantMessage(
@@ -207,6 +223,7 @@ async function failAssistantMessage(
       retryTime: message.retry_time !== null ? message.retry_time + 1 : 0,
       status: "failed",
     });
+    await conversationRepository.touchConversation(message.conversation_id);
   } catch (error) {
     // A database outage must not hide the original chat failure.
     logger.error("Failed to persist assistant message failure", {
@@ -253,6 +270,7 @@ async function retry(assistantMessageId: string) {
     assistantMessageId,
     { status: "processing" },
   );
+  await conversationRepository.touchConversation(message.conversation_id);
   const stream = await startChatStream(
     context,
     userMessage.id,

@@ -111,12 +111,17 @@ async function findCompletedAssistantReply(userMessageId: string) {
   return data;
 }
 
-async function getMessagesAfter(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string) {
+async function getMessagesAfter(
+  message: Pick<Tables<"messages">, "id" | "created_at">,
+  conversationId: string,
+) {
   const { data, error } = await supabase
     .from("messages")
     .select("*")
     .eq("conversation_id", conversationId)
-    .or(`created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`)
+    .or(
+      `created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`,
+    )
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
 
@@ -124,13 +129,19 @@ async function getMessagesAfter(message: Pick<Tables<"messages">, "id" | "create
   return data ?? [];
 }
 
-async function getRecentMessagesBefore(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string, limit: number) {
+async function getRecentMessagesBefore(
+  message: Pick<Tables<"messages">, "id" | "created_at">,
+  conversationId: string,
+  limit: number,
+) {
   const { data, error } = await supabase
     .from("messages")
     .select("id, role, content, created_at")
     .eq("conversation_id", conversationId)
     .neq("content", "")
-    .or(`created_at.lt.${message.created_at},and(created_at.eq.${message.created_at},id.lt.${message.id})`)
+    .or(
+      `created_at.lt.${message.created_at},and(created_at.eq.${message.created_at},id.lt.${message.id})`,
+    )
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(limit);
@@ -139,12 +150,17 @@ async function getRecentMessagesBefore(message: Pick<Tables<"messages">, "id" | 
   return data ?? [];
 }
 
-async function deleteMessagesAfter(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string) {
+async function deleteMessagesAfter(
+  message: Pick<Tables<"messages">, "id" | "created_at">,
+  conversationId: string,
+) {
   const { data, error } = await supabase
     .from("messages")
     .delete()
     .eq("conversation_id", conversationId)
-    .or(`created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`)
+    .or(
+      `created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`,
+    )
     .select("*");
 
   if (error) throw error;

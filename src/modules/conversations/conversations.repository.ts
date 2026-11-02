@@ -72,10 +72,21 @@ async function updateConversation(conversationId: string, title: string) {
   return data;
 }
 
+async function touchConversation(conversationId: string) {
+  const { error } = await supabase
+    .from("conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", conversationId);
+
+  if (error) {
+    throw error;
+  }
+}
+
 async function createConversation(message: string) {
   let query = supabase
     .from("conversations")
-    .insert({ title: message })
+    .insert({ title: message, updated_at: new Date().toISOString() })
     .select("id, title")
     .single();
 
@@ -93,5 +104,6 @@ export const conversationRepository = {
   findById,
   deleteConversation,
   updateConversation,
+  touchConversation,
   createConversation,
 };
