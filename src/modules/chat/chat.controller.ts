@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { chatService } from "./chat.service.js";
 import type { ChatRequest, IdParams } from "@/validation/chat.schema.js";
+import type { EditMessageBody } from "@/validation/message.schema.js";
 import { errorMetadata, logger } from "@/infrastructure/logger/logger.js";
 
 type ChatStreamEvent =
@@ -113,4 +114,12 @@ async function retry(req: Request, res: Response) {
   return handleChatStream(req, res, streamResult);
 }
 
-export const chatController = { chat, retry };
+async function editMessage(req: Request, res: Response) {
+  const { id: userMessageId } = req.validated?.params as IdParams;
+  const { content } = req.validated?.body as EditMessageBody;
+  const streamResult = await chatService.editMessage(userMessageId, content);
+
+  return handleChatStream(req, res, streamResult);
+}
+
+export const chatController = { chat, retry, editMessage };

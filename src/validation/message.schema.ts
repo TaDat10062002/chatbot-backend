@@ -4,6 +4,16 @@ export const createMessageSchema = z.object({
   message: z.string().min(1, { message: "message content is required" }),
 });
 
+export const editMessageSchema = z.strictObject({
+  content: z
+    .string({ error: "Content must be a string" })
+    .trim()
+    .min(1, "Content cannot be empty")
+    .max(2000, "Content cannot exceed 2000 characters"),
+});
+
+export type EditMessageBody = z.infer<typeof editMessageSchema>;
+
 export type createConversation = z.infer<typeof createMessageSchema>;
 
 export const messagesQuerySchema = z.object({

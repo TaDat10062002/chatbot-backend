@@ -69,6 +69,44 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/chat/messages/{id}/edit': {
+      patch: {
+        tags: ['Chat'],
+        summary: 'Edit a completed user message and stream a new assistant response',
+        description: 'Accepts edits only for user messages with a completed assistant response. Removes all later messages in the conversation before creating a replacement assistant message in processing state. Returns the same SSE delta, done, and error events as chat. Returns a conflict if a later response is still processing.',
+        operationId: 'editCompletedUserMessage',
+        parameters: [{
+          name: 'id',
+          in: 'path',
+          required: true,
+          description: 'User message ID to edit.',
+          schema: { type: 'string', format: 'uuid' },
+        }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/EditMessageRequest' },
+              example: { content: 'Updated user message' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'SSE stream containing delta, done, or error events.',
+            content: {
+              'text/event-stream': { schema: { type: 'string' } },
+            },
+          },
+          '400': { description: 'Invalid message ID or edit content.' },
+          '404': { description: 'Message or conversation not found.' },
+          '409': { description: 'The message is not from a completed turn, or a later response is processing.' },
+          '429': { description: 'The AI provider rate limit was reached.' },
+          '502': { description: 'The AI provider is unavailable.' },
+          '500': { $ref: '#/components/responses/InternalServerError' },
+        },
+      },
+    },
     '/api/v1/health': {
       get: {
         tags: ['Health'],
@@ -200,6 +238,14 @@ export const openApiDocument = {
         properties: {
           conversationId: { type: 'string', format: 'uuid' },
           message: { $ref: '#/components/schemas/ChatMessage' },
+        },
+      },
+      EditMessageRequest: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['content'],
+        properties: {
+          content: { type: 'string', minLength: 1, maxLength: 2000 },
         },
       },
       ErrorResponse: {

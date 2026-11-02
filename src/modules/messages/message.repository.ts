@@ -1,6 +1,6 @@
 import { supabase } from "@/infrastructure/database/supabase.js";
 import type { Cursor } from "@/types/conversations.js";
-import type { Enums, TablesUpdate } from "@/database.types.js";
+import type { Enums, Tables, TablesUpdate } from "@/database.types.js";
 import { AppError } from "@/shared/errors/app-error.js";
 import { ERROR_CODES } from "@/shared/errors/error-codes.js";
 
@@ -85,6 +85,81 @@ async function getRecentMessagesForRetry(
   }
 
   return data ?? [];
+}
+
+async function findMessageForEdit(id: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+async function findCompletedAssistantReply(userMessageId: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, conversation_id, role, content, status, created_at")
+    .eq("reply_to_message_id", userMessageId)
+    .eq("role", "assistant")
+    .eq("status", "completed")
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+async function getMessagesAfter(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .or(`created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function getRecentMessagesBefore(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string, limit: number) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, role, content, created_at")
+    .eq("conversation_id", conversationId)
+    .neq("content", "")
+    .or(`created_at.lt.${message.created_at},and(created_at.eq.${message.created_at},id.lt.${message.id})`)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function deleteMessagesAfter(message: Pick<Tables<"messages">, "id" | "created_at">, conversationId: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .delete()
+    .eq("conversation_id", conversationId)
+    .or(`created_at.gt.${message.created_at},and(created_at.eq.${message.created_at},id.gt.${message.id})`)
+    .select("*");
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function restoreMessages(messages: Tables<"messages">[]) {
+  const users = messages.filter(({ role }) => role === "user");
+  const assistants = messages.filter(({ role }) => role === "assistant");
+
+  for (const batch of [users, assistants]) {
+    if (!batch.length) continue;
+    const { error } = await supabase.from("messages").insert(batch);
+    if (error) throw error;
+  }
 }
 
 async function createMessage(
@@ -181,8 +256,14 @@ export const messageRepository = {
   findConversationById,
   getConversationMessages,
   getRecentMessages,
+  getRecentMessagesForRetry,
+  findMessageForEdit,
+  findCompletedAssistantReply,
+  getMessagesAfter,
+  getRecentMessagesBefore,
+  deleteMessagesAfter,
+  restoreMessages,
   createMessage,
   updateMessage,
   findById,
-  getRecentMessagesForRetry,
 };

@@ -1,9 +1,6 @@
 import { validate } from "@/shared/middleware/validate.middleware.js";
 import { idParamsSchema } from "@/validation/conversations.schema.js";
-import {
-  createMessageSchema,
-  messagesQuerySchema,
-} from "@/validation/message.schema.js";
+import { messagesQuerySchema } from "@/validation/message.schema.js";
 import { Router } from "express";
 import { controllerMessage } from "./message.controller.js";
 

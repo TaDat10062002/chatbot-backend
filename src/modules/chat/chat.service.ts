@@ -29,6 +29,19 @@ function mapOpenAIError(error: unknown): never {
   });
 }
 
+async function startChatStream(
+  context: ChatMessageInput[],
+  userMessageId: string,
+  assistantMessageId: string,
+) {
+  try {
+    return await openAIService.createChatStream(context, CHAT_DEVELOPER_PROMPT);
+  } catch (error) {
+    await failAssistantMessage(userMessageId, assistantMessageId);
+    mapOpenAIError(error);
+  }
+}
+
 async function prepareChat(input: ChatRequest) {
   const conversation = await conversationRepository.findById(
     input.conversationId,
@@ -59,19 +72,6 @@ async function prepareChat(input: ChatRequest) {
   return { context, savedUserMessage };
 }
 
-async function startChatStream(
-  context: ChatMessageInput[],
-  userMessageId: string,
-  assistantMessageId: string,
-) {
-  try {
-    return await openAIService.createChatStream(context, CHAT_DEVELOPER_PROMPT);
-  } catch (error) {
-    await failAssistantMessage(userMessageId, assistantMessageId);
-    mapOpenAIError(error);
-  }
-}
-
 async function createStream(input: ChatRequest) {
   const { context, savedUserMessage } = await prepareChat(input);
   const assistantMessage = await messageRepository.createMessage(
@@ -87,6 +87,98 @@ async function createStream(input: ChatRequest) {
   );
 
   return { stream, userMessage: savedUserMessage, assistantMessage };
+}
+
+async function editMessage(messageId: string, content: string) {
+  const userMessage = await messageRepository.findMessageForEdit(messageId);
+  if (!userMessage) {
+    throw new AppError("Message not found", {
+      statusCode: 404,
+      code: ERROR_CODES.NOT_FOUND,
+    });
+  }
+  if (userMessage.role !== "user") {
+    throw new AppError("Only user messages can be edited.", {
+      statusCode: 409,
+      code: ERROR_CODES.CONFLICT,
+    });
+  }
+
+  const completedReply = await messageRepository.findCompletedAssistantReply(
+    userMessage.id,
+  );
+  if (!completedReply) {
+    throw new AppError("Only completed turns can be edited.", {
+      statusCode: 409,
+      code: ERROR_CODES.CONFLICT,
+    });
+  }
+
+  const tail = await messageRepository.getMessagesAfter(
+    userMessage,
+    userMessage.conversation_id,
+  );
+  if (tail.some(({ status }) => status === "processing")) {
+    throw new AppError("A response is currently processing in this conversation.", {
+      statusCode: 409,
+      code: ERROR_CODES.CONFLICT,
+    });
+  }
+
+  const previousContent = userMessage.content;
+  const before = await messageRepository.getRecentMessagesBefore(
+    userMessage,
+    userMessage.conversation_id,
+    MAX_HISTORY_MESSAGES,
+  );
+  const context: ChatMessageInput[] = [...before]
+    .reverse()
+    .map(({ role, content }) => ({ role, content }));
+  context.push({ role: "user", content });
+
+  await messageRepository.updateMessage(userMessage.id, { content });
+  let deletedTail: Awaited<ReturnType<typeof messageRepository.getMessagesAfter>> = [];
+  let assistantMessage: Awaited<ReturnType<typeof messageRepository.createMessage>> | null = null;
+  try {
+    deletedTail = await messageRepository.deleteMessagesAfter(
+      userMessage,
+      userMessage.conversation_id,
+    );
+    assistantMessage = await messageRepository.createMessage(
+      userMessage.conversation_id,
+      "assistant",
+      "",
+      "processing",
+    );
+  } catch (error) {
+    try {
+      await messageRepository.updateMessage(userMessage.id, {
+        content: previousContent,
+      });
+      if (deletedTail.length) {
+        await messageRepository.restoreMessages(deletedTail);
+      }
+    } catch (compensationError) {
+      logger.error("Failed to compensate message edit", {
+        userMessageId: userMessage.id,
+        deletedMessageCount: deletedTail.length,
+        ...errorMetadata(compensationError),
+      });
+    }
+    throw error;
+  }
+
+  if (!assistantMessage) {
+    throw new AppError("Failed to create replacement assistant message.", {
+      statusCode: 500,
+      code: ERROR_CODES.DATABASE_ERROR,
+    });
+  }
+
+  // Once the replacement row exists, stream failures follow the same failed-status
+  // path as regular chat and must not restore the deleted tail.
+  const stream = await startChatStream(context, userMessage.id, assistantMessage.id);
+  return { stream, userMessage: { ...userMessage, content }, assistantMessage };
 }
 
 async function saveAssistantMessage(
@@ -126,24 +218,18 @@ async function failAssistantMessage(
 
 async function retry(assistantMessageId: string) {
   const message = await messageRepository.findById(assistantMessageId);
-
   if (message.status !== "failed") {
     throw new AppError("This message cannot be retried in its current state.", {
       statusCode: 409,
       code: ERROR_CODES.RETRY_LIMIT_EXCEEDED,
     });
   }
-
   if (message.retry_time && message.retry_time >= 3) {
     throw new AppError(
       "You have exceeded the maximum number of retry attempts allowed.",
-      {
-        statusCode: 404,
-        code: ERROR_CODES.RETRY_LIMIT_EXCEEDED,
-      },
+      { statusCode: 404, code: ERROR_CODES.RETRY_LIMIT_EXCEEDED },
     );
   }
-
   if (!message.reply_to_message_id) {
     throw new AppError("The original user message was not found.", {
       statusCode: 409,
@@ -154,37 +240,30 @@ async function retry(assistantMessageId: string) {
   const userMessage = await messageRepository.findById(
     message.reply_to_message_id,
   );
-
   const recentMessages = await messageRepository.getRecentMessagesForRetry(
     message.conversation_id,
     MAX_HISTORY_MESSAGES,
     userMessage.created_at,
   );
-
-  const context = [...recentMessages]
+  const context: ChatMessageInput[] = [...recentMessages]
     .reverse()
     .map(({ role, content }) => ({ role, content }));
-
   context.push({ role: userMessage.role, content: userMessage.content });
-
   const assistantMessage = await messageRepository.updateMessage(
     assistantMessageId,
-    {
-      status: "processing",
-    },
+    { status: "processing" },
   );
-
   const stream = await startChatStream(
     context,
-    String(message.reply_to_message_id),
+    userMessage.id,
     assistantMessage.id,
   );
-
   return { stream, userMessage, assistantMessage };
 }
 
 export const chatService = {
   createStream,
+  editMessage,
   saveAssistantMessage,
   failAssistantMessage,
   retry,
