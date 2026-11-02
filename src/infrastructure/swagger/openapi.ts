@@ -170,12 +170,9 @@ export const openApiDocument = {
     { name: 'Chat', description: 'AI chat completion, retry, and edit operations' },
   ],
   paths: {
-    '/api/chat': { post: chatOperation('streamChatCompletion') },
-    '/api/retry/{id}': { post: retryOperation('retryChatCompletion') },
-    '/api/chat/messages/{id}/edit': { patch: editOperation('editCompletedUserMessage') },
-    '/api/v1/chat': { post: chatOperation('streamChatCompletionV1') },
-    '/api/v1/retry/{id}': { post: retryOperation('retryChatCompletionV1') },
-    '/api/v1/chat/messages/{id}/edit': { patch: editOperation('editCompletedUserMessageV1') },
+    '/api/v1/chat': { post: chatOperation('streamChatCompletion') },
+    '/api/v1/retry/{id}': { post: retryOperation('retryChatCompletion') },
+    '/api/v1/chat/messages/{id}/edit': { patch: editOperation('editCompletedUserMessage') },
     '/api/v1/health': {
       get: {
         tags: ['Health'],
